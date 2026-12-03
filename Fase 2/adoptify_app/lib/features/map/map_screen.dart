@@ -1307,7 +1307,7 @@ class _SearchResults extends StatelessWidget {
   }
 }
 
-// Acción principal del mapa: el mismo rojo del botón "Reportar mascota" de la web
+// Acción principal del mapa: el mismo rojo del botón "Reportar animal" de la web
 class _ReportButton extends StatelessWidget {
   const _ReportButton({required this.onPressed});
 
@@ -1319,7 +1319,7 @@ class _ReportButton extends StatelessWidget {
     return FilledButton.icon(
       onPressed: onPressed,
       icon: const Icon(Icons.add_location_alt, size: 22),
-      label: const Text('Reportar mascota'),
+      label: const Text('Reportar animal'),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) =>

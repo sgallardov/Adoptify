@@ -238,7 +238,7 @@ La app de usuario y la página Reportes del portal consultan el mismo `GET /repo
 #### App móvil: vista de fundación (HU-L)
 * La barra de fundación es Inicio, Mapa, Mensajes y Mi fundación (los mismos nombres que el portal). `/fundacion/mapa` reutiliza `MapScreen`; los detalles se abren dentro del área de fundación (`/fundacion/reportes/:id`, `/fundacion/animales/:id`, `/fundacion/directorio/:id`) para que `sessionRedirect` no la expulse.
 * En el detalle del reporte, la fundación tiene una sola acción (HU-T): "Lo tomamos", o "Deshacer toma" si el caso es suyo. Si otra fundación lo tomó no hay acciones; lo mismo en la página Reportes del portal; un reporte resuelto no muestra acciones y una cuenta de adoptante nunca las ve. Ante `409` o `403` se muestra el mensaje del servidor y se vuelve a leer el reporte.
-* La fundación no ve el botón "Reportar mascota": gestiona reportes, no los crea.
+* La fundación no ve el botón "Reportar animal": gestiona reportes, no los crea.
 * **Decisión sobre el seguimiento por varias fundaciones:** "visto" sigue guardando una sola fundación por reporte (la última reemplaza a la anterior). Es una marca informativa de "alguien ya lo vio", no una lista de seguimiento; lo que da exclusividad es "tomado", que es único por reporte. No se crea la tabla `report_follows` (ni migración ni RLS) hasta que haya un caso real de varias fundaciones siguiendo el mismo reporte; si aparece, bastaría `report_follows (report_id, foundation_id)` con clave única y RLS activada.
 
 #### App móvil: buscador del mapa (HU-X)
