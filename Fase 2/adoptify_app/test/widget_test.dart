@@ -13,7 +13,7 @@ void main() {
     expect(find.text('Buscar perro, gato, fundación, veterinaria…'), findsOneWidget);
     expect(find.byTooltip('Capas'), findsOneWidget);
     expect(find.byTooltip('Usar mi ubicación'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Reportar mascota'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Reportar animal'), findsOneWidget);
     expect(find.text('Inicio'), findsNothing);
     expect(find.text('Cuenta'), findsNothing);
 
@@ -24,7 +24,7 @@ void main() {
     expect(foundations < map && map < profile, isTrue);
   });
 
-  testWidgets('la barra navega a Fundaciones y Perfil, y el botón abre Reportar mascota', (tester) async {
+  testWidgets('la barra navega a Fundaciones y Perfil, y el botón abre Reportar animal', (tester) async {
     await tester.pumpWidget(AdoptifyApp(auth: FakeApi().auth));
     await tester.pumpAndSettle();
 
@@ -39,7 +39,7 @@ void main() {
 
     await tester.tap(find.text('Mapa'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Reportar mascota'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Reportar animal'));
     await tester.pumpAndSettle();
     // Con sesión, Reportar abre directo el mapa para marcar el punto
     expect(find.text('Confirmar ubicación'), findsOneWidget);

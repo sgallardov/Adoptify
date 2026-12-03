@@ -173,7 +173,7 @@ void main() {
     testWidgets('en Reportar tampoco queda cargando para siempre', (tester) async {
       await openMap(tester, FakeApi());
       LocationService.instance = FakeLocation(hang: true);
-      await tester.tap(find.text('Reportar mascota'));
+      await tester.tap(find.text('Reportar animal'));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }

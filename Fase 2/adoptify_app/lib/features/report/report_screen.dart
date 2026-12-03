@@ -53,7 +53,7 @@ class ReportScreen extends StatelessWidget {
     final auth = AuthScope.of(context);
     if (!auth.loading && auth.user != null) return const _ReportForm();
     return Scaffold(
-      appBar: AppBar(title: const Text('Reportar mascota')),
+      appBar: AppBar(title: const Text('Reportar animal')),
       body: auth.loading ? const Center(child: CircularProgressIndicator()) : const _LoginRequired(),
     );
   }
@@ -326,7 +326,7 @@ class _ReportFormState extends State<_ReportForm> {
       },
       child: _pickingLocation
           ? _buildPicker(context)
-          : Scaffold(appBar: AppBar(title: const Text('Reportar mascota')), body: _buildForm(context)),
+          : Scaffold(appBar: AppBar(title: const Text('Reportar animal')), body: _buildForm(context)),
     );
   }
 
@@ -423,7 +423,7 @@ class _ReportFormState extends State<_ReportForm> {
               style: textTheme.labelSmall?.copyWith(color: context.colors.primaryDark),
             ),
             const SizedBox(height: AdoptifySpacing.xs),
-            Text('Reportar mascota', textAlign: TextAlign.center, style: textTheme.headlineSmall),
+            Text('Reportar animal', textAlign: TextAlign.center, style: textTheme.headlineSmall),
             const SizedBox(height: AdoptifySpacing.sm),
             Text(
               'Cuéntanos cómo es y cómo está. Las fundaciones cercanas podrán verlo. '
