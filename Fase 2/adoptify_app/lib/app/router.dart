@@ -257,7 +257,7 @@ GoRouter _buildRouter(AuthController auth) => GoRouter(
     // Primera pantalla sin sesión (login obligatorio)
     GoRoute(path: _login, builder: (context, state) => const LoginScreen()),
     // Fuera de la barra inferior: pantallas completas con botón para volver
-    // Se abre con el botón "Reportar mascota" del mapa
+    // Se abre con el botón "Reportar animal" del mapa
     GoRoute(
       path: '/reportar',
       builder: (context, state) => const ReportScreen(),

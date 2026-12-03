@@ -77,7 +77,7 @@ Cada rol solo ve su vista: una fundación que intente abrir el mapa vuelve a la 
 intente abrir `/fundacion/...` vuelve al mapa. Un adoptante no ve ninguna pista de que existen cuentas de fundación.
 
 `/login`, `/reportar` y los detalles se abren a pantalla completa, con flecha para volver. Reportar se abre con el
-botón rojo "Reportar mascota" del mapa.
+botón rojo "Reportar animal" del mapa.
 
 ## Fotos
 Toda foto que viene de la red se muestra con `shared/widgets/network_photo.dart` (`NetworkPhoto`, también dentro de `AnimalPhoto`):
@@ -142,7 +142,7 @@ los íconos naranjos y rojos que trae OpenStreetMap.
     *Decisión de diseño:* se eligió la lista desplegable (frente a una pantalla de avisos con filtros o a enfocar
     el mapa) porque lleva del conteo al aviso en un toque, sin pantalla nueva y ocupando menos mapa que la
     tarjeta anterior. El radio queda fijo en 5 km (`_alertsRadiusKm`); el mapa ya tiene su propio selector;
-  - **Reportes**: el pin cambia según la especie: perro y gato son un círculo café con una patita de perro o una manito de gato en blanco; "otro" es el punto café (`MapPins.reportFor`). El café (`alert` en `app/theme.dart`) es solo de los avisos de mascotas —pines, leyenda y títulos—; el rojo (`report`) quedó para el botón "Reportar mascota", las veterinarias y los errores;
+  - **Reportes**: el pin cambia según la especie: perro y gato son un círculo café con una patita de perro o una manito de gato en blanco; "otro" es el punto café (`MapPins.reportFor`). El café (`alert` en `app/theme.dart`) es solo de los avisos de mascotas —pines, leyenda y títulos—; el rojo (`report`) quedó para el botón "Reportar animal", las veterinarias y los errores;
   - **Veterinarias**: gota roja chica con una cruz roja sobre blanco (`GET /veterinary-clinics`). Solo se muestran con el mapa acercado (zoom 13 o más), porque son cientos. Su ficha trae nombre, dirección, "Urgencias 24 h" u horario, **Cómo llegar** (ruta en Google Maps) y **Llamar** si hay teléfono, con `url_launcher`;
   - **Fundaciones**: no tienen pin (ni capa ni lugar en la leyenda) en el mapa del adoptante ni en el de la fundación. El buscador las sigue encontrando y al elegir una abre su perfil (`/fundaciones/:id`, o `/fundacion/directorio/:id` en la vista de fundación);
   - **Leyenda** (botón de información, arriba de Capas): qué significa cada pin, con los mismos dibujos del mapa;
@@ -153,7 +153,7 @@ los íconos naranjos y rojos que trae OpenStreetMap.
   - **Usar mi ubicación**: centra el mapa en ti con zoom de calles (16) y busca con `GET /animals/nearby` y
     `GET /reports/nearby`; al cambiar el radio se encuadran los resultados. Mientras busca, su tooltip dice
     "Buscando tu ubicación…" y nunca queda cargando más que el tope de tiempo;
-  - el botón **Reportar mascota**. Tocar un pin abre su ficha sobre ese botón. Al publicar, el mapa recibe el id del
+  - el botón **Reportar animal**. Tocar un pin abre su ficha sobre ese botón. Al publicar, el mapa recibe el id del
     reporte nuevo, lo marca aunque quede fuera del radio elegido (si `/reports/nearby` no lo trae, lo pide con
     `GET /reports/{id}`), abre su ficha y se mueve hasta él;
   - la atribución "© OpenStreetMap" (obligatoria por la licencia de OSM), mínima, bajo el botón de reportar.
@@ -216,7 +216,7 @@ pueden quedar fuera de la pantalla. Mientras está en revisión se edita; ya rev
 retirar. Usa `GET/POST/PUT/DELETE /foster-applications`.
 
 ## Foto de la mascota (HU-16)
-En "Reportar mascota", la sección **5. Foto (opcional)** tiene dos botones:
+En "Reportar animal", la sección **5. Foto (opcional)** tiene dos botones:
 **Tomar foto** (cámara) y **Galería**. Usa `image_picker`.
 - La foto se achica a 1600 px como máximo, en calidad 85, para no pasar los 5 MB del backend.
 - Se sube apenas se elige (`POST /uploads`, multipart) para avisar enseguida si no sirve.

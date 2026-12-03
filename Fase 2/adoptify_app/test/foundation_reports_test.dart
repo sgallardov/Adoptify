@@ -54,7 +54,7 @@ void main() {
     expect(find.text('Conecta'), findsNothing);
   });
 
-  testWidgets('la pestaña Mapa muestra reportes sin mascotas en adopción ni botón Reportar mascota', (tester) async {
+  testWidgets('la pestaña Mapa muestra reportes sin mascotas en adopción ni botón Reportar animal', (tester) async {
     // Sin ubicación el mapa encuadra todas las mascotas y reportes
     LocationService.instance = FakeLocation(error: 'No diste permiso para usar tu ubicación.');
     await _open(tester, FakeApi(asFoundation: true));
@@ -63,7 +63,7 @@ void main() {
     expect(find.byKey(const ValueKey('report-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('animal-7')), findsNothing);
     expect(find.byTooltip('Capas'), findsOneWidget);
-    expect(find.text('Reportar mascota'), findsNothing);
+    expect(find.text('Reportar animal'), findsNothing);
   });
 
   testWidgets('la fundación abre el reporte dentro de su área y vuelve al mapa', (tester) async {
@@ -164,7 +164,7 @@ void main() {
     await tester.pumpWidget(AdoptifyApp(auth: api.auth));
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Mapa'));
-    expect(find.text('Reportar mascota'), findsOneWidget);
+    expect(find.text('Reportar animal'), findsOneWidget);
 
     await _tap(tester, find.byKey(const ValueKey('report-1')));
     await _tap(tester, find.text(_reportText).first);

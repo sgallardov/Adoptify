@@ -17,7 +17,7 @@ import '../foundations/foundation_service.dart';
 import 'map_service.dart';
 
 // Ficha completa de una mascota o un reporte, a pantalla completa: se abre al tocar la tarjeta
-// que aparece sobre el mapa al tocar un pin. Mismo recorrido que "Reportar mascota": pantalla
+// que aparece sobre el mapa al tocar un pin. Mismo recorrido que "Reportar animal": pantalla
 // completa fuera de la barra inferior, con un botón para volver.
 
 class AnimalDetailScreen extends StatelessWidget {
