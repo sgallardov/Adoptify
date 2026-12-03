@@ -14,7 +14,7 @@ import 'fake_api.dart';
 Future<void> openReport(WidgetTester tester, FakeApi api, {bool confirm = true}) async {
   await tester.pumpWidget(AdoptifyApp(auth: api.auth));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Reportar mascota'));
+  await tester.tap(find.text('Reportar animal'));
   await tester.pumpAndSettle();
   if (confirm && api.storage.token != null) {
     await tester.tap(find.text('Confirmar ubicación'));
