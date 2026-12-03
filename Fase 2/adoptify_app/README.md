@@ -44,7 +44,7 @@ lib/
     map/          # map_service.dart (modelos + /animals, /reports), map_screen.dart
     report/       # report_screen.dart (formulario de reporte)
   shared/map/     # map_style.dart (mosaicos OSM, atribución, pines): equivalente a mapTiles.ts; map_controls.dart (botón redondo y tarjeta sobre el mapa)
-  shared/widgets/ # app_shell.dart (barra inferior), adoptify_logo.dart, content_width.dart, coming_soon.dart, message_box.dart
+  shared/widgets/ # app_shell.dart (barra inferior), nav_icons.dart (sus íconos), adoptify_logo.dart, content_width.dart, coming_soon.dart, message_box.dart
 test/             # widget tests de navegación, login, mapa y reporte (fake_api.dart simula backend, GPS, cámara y galería)
 ```
 
@@ -53,6 +53,9 @@ El login es obligatorio y único: la app abre en una pantalla de carga mientras 
 de ahí va al login o, con sesión, a la vista que corresponde al rol (`sessionRedirect` en `router.dart`).
 Cada vista tiene su barra inferior (`StatefulShellRoute`, cada pestaña conserva su historial) con el mismo
 diseño (`shared/widgets/app_shell.dart`).
+Los íconos de la barra son propios (`shared/widgets/nav_icons.dart`): se dibujan con trazo redondeado y
+toman el color del tema, así que siguen el modo oscuro. La vista de fundación reutiliza los mismos: la casa
+para Inicio y la persona para Mi fundación.
 
 **Adoptante** (`adopter`): abre en el **Mapa**. Barra de izquierda a derecha:
 - **Fundaciones** (`/fundaciones`): fundaciones con sus mascotas en adopción.
