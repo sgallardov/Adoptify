@@ -2,55 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import 'nav_icons.dart';
 
 // Una pestaña de la barra inferior. highlighted la destaca (relleno de la marca) para la acción principal;
 // tooltip, si está, se muestra al mantener presionada y la lee el lector de pantalla.
 class NavItem {
-  const NavItem({
-    required this.label,
-    required this.icon,
-    required this.activeIcon,
-    this.tooltip,
-    this.highlighted = false,
-  });
+  const NavItem({required this.label, required this.glyph, this.tooltip, this.highlighted = false});
 
   final String label;
-  final IconData icon;
-  final IconData activeIcon;
+  // Ícono propio de la barra (nav_icons.dart); la pestaña activa lo dibuja con trazo más grueso
+  final NavGlyph glyph;
   final String? tooltip;
   final bool highlighted;
 }
 
-// Vista de adoptante: Fundaciones, Mensajes, Mapa, Match y Perfil, en el mismo orden que las ramas de app/router.dart
+// Vista de adoptante: Fundaciones, Mensajes, Mapa, Conecta y Perfil, en el mismo orden que las ramas de app/router.dart
 const _userItems = [
-  NavItem(label: 'Fundaciones', icon: Icons.volunteer_activism_outlined, activeIcon: Icons.volunteer_activism),
-  NavItem(
-    label: 'Mensajes',
-    icon: Icons.chat_bubble_outline,
-    activeIcon: Icons.chat_bubble,
-    tooltip: 'Conversaciones con fundaciones',
-  ),
-  NavItem(label: 'Mapa', icon: Icons.map_outlined, activeIcon: Icons.map),
-  NavItem(label: 'Conecta', icon: Icons.favorite_border, activeIcon: Icons.favorite),
-  NavItem(label: 'Perfil', icon: Icons.person_outline, activeIcon: Icons.person),
+  NavItem(label: 'Fundaciones', glyph: NavGlyph.foundations),
+  NavItem(label: 'Mensajes', glyph: NavGlyph.messages, tooltip: 'Conversaciones con fundaciones'),
+  NavItem(label: 'Mapa', glyph: NavGlyph.map),
+  NavItem(label: 'Conecta', glyph: NavGlyph.connect),
+  NavItem(label: 'Perfil', glyph: NavGlyph.profile),
 ];
 
-// Vista de fundación: Inicio, Mapa, Mensajes y Mi fundación. Publicar un animal vive en su propio flujo desde Inicio.
+// Vista de fundación: Inicio, Mapa, Mensajes y Mi fundación, con los mismos íconos que la vista de adoptante.
+// Publicar un animal vive en su propio flujo desde Inicio.
 const _foundationItems = [
-  NavItem(label: 'Inicio', icon: Icons.home_outlined, activeIcon: Icons.home),
-  NavItem(label: 'Mapa', icon: Icons.map_outlined, activeIcon: Icons.map, tooltip: 'Mapa de reportes'),
-  NavItem(
-    label: 'Mensajes',
-    icon: Icons.chat_bubble_outline,
-    activeIcon: Icons.chat_bubble,
-    tooltip: 'Conversaciones con adoptantes',
-  ),
-  NavItem(
-    label: 'Mi fundación',
-    icon: Icons.person_outline,
-    activeIcon: Icons.person,
-    tooltip: 'Perfil de la fundación',
-  ),
+  NavItem(label: 'Inicio', glyph: NavGlyph.foundations),
+  NavItem(label: 'Mapa', glyph: NavGlyph.map, tooltip: 'Mapa de reportes'),
+  NavItem(label: 'Mensajes', glyph: NavGlyph.messages, tooltip: 'Conversaciones con adoptantes'),
+  NavItem(label: 'Mi fundación', glyph: NavGlyph.profile, tooltip: 'Perfil de la fundación'),
 ];
 
 // Estructura de las pestañas de adoptante: contenido + barra de navegación inferior
@@ -176,7 +157,7 @@ class _NavTab extends StatelessWidget {
                   width: 56,
                   height: 28,
                   decoration: BoxDecoration(color: pillColor, borderRadius: BorderRadius.circular(99)),
-                  child: Icon(active ? item.activeIcon : item.icon, color: iconColor, size: _iconSize),
+                  child: Center(child: NavIcon(item.glyph, color: iconColor, size: _iconSize, active: active)),
                 ),
                 const SizedBox(height: 2),
                 // Con tres o cuatro pestañas el texto puede no caber: se reduce en vez de partirse en dos líneas
