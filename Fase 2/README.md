@@ -478,6 +478,20 @@ Una sola conversación por par fundación-usuario (`conversations`, único por `
 | `GET /api/v1/conversations/{id}/messages` | Solo los dos participantes; cualquier otra cuenta recibe `404` (no se revela que existe). Sin `after_id` entrega los últimos 200; con `?after_id=` solo los posteriores, para el sondeo. Cada mensaje trae `from_foundation` y `mine`. Deja la conversación leída hasta el último mensaje entregado (un sondeo vacío no escribe). |
 | `POST /api/v1/conversations/{id}/messages` | Solo los dos participantes (`404` para otros). `{"body"}` de 1 a 1000 caracteres, sin contar espacios al borde; vacío o más largo, `422`. El adoptante responde en las existentes, no abre nuevas. Deja la conversación leída. |
 
+### Administración (HU-AD)
+
+Solo lectura y solo rol `admin`: un adoptante o una fundación recibe `403` ("Solo administración puede ver esta sección.") en todos los `/admin`, aunque envíe parámetros inválidos. El RUT de las fundaciones nunca sale: solo `is_verified`.
+
+| Endpoint | Descripción |
+| --- | --- |
+| `GET /api/v1/admin/foundations` | Paginado (`page`, `page_size` hasta 100) y con `search` por nombre o comuna. Cada fundación con `commune`, `is_verified` y los conteos `animals_count`, `applications_count` y `conversations_count`. |
+| `GET /api/v1/admin/foundations/{id}` | El resumen de una fundación. `404` si no existe. |
+| `GET /api/v1/admin/foundations/{id}/animals` | Sus animales con la ubicación interna (`keeping_place_type`, `keeping_place_address`, coordenadas). |
+| `GET /api/v1/admin/foundations/{id}/conversations` | Sus conversaciones, **sin el texto de los mensajes** (adoptante, cantidad, último mensaje, si está cerrada). |
+| `GET /api/v1/admin/conversations/{id}/messages` | Los últimos 500 mensajes de la conversación. **Cada lectura queda registrada** en `admin_audit_logs` (`admin_id`, `conversation_id`, `action`, `created_at`); si el registro falla, no se entrega nada. Migración `0027`, con RLS. |
+
+El admin también ve `/reportes` (reportes y veterinarias) en el portal, sin tomar ni resolver casos.
+
 * **Sin WebSockets: sondeo.** El portal pide la lista cada 15 s y el chat abierto cada 10 s (solo lo nuevo, con `after_id`), y solo mientras la pestaña está visible. Así un mensaje aparece en 10 s o menos. Se eligió por simple y porque cada consulta a Supabase cuesta ~55 ms; si el uso crece, se puede pasar a WebSockets sin cambiar las tablas.
 * **Alcance actual:** vista de chat en el portal (`/mensajes`), pestaña **Mensajes** del adoptante y pestaña **Chat** de la fundación en la app (misma lista y chat, `/fundacion/mensajes/:id`), con el mismo sondeo.
 * **Mensajes no leídos (+n):** `conversation_reads` guarda, por conversación y **por cuenta**, el id del último mensaje leído (`last_read_message_id`; nunca retrocede). No leídos = mensajes **del otro lado** posteriores a esa lectura: para el adoptante, los de la fundación y las preguntas automáticas; para la fundación, solo los del adoptante (lo que escribe otro socio no cuenta, pero cada socio lleva su propio contador). Una conversación queda leída al pedir sus mensajes, al escribir en ella o al responder el cuestionario (la siguiente pregunta llega en esa misma respuesta). El portal muestra **+n** junto a *Mensajes* en el menú y en cada chat de la lista; la app, sobre el ícono de la pestaña *Mensajes* (adoptante y fundación) y en cada chat. Sin mensajes nuevos no hay contador; desde 100 se muestra +99. El total se consulta al cambiar de página o pestaña y cada 15 s (mismo sondeo). Migración `0025`, con RLS; los chats que ya existían parten leídos hasta su último mensaje.

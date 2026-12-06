@@ -8,9 +8,11 @@ import { mediaUrl } from '../services/uploads'
 
 // Detalle de un reporte (HU-AI): se abre al hacer clic en su marcador o popup en el mapa, sin bajar en la
 // página. Usa <dialog> nativo: atrapa el foco, cierra con Esc y oscurece el fondo (ver QuestionnaireDialog).
-export default function ReportDetailModal({ report, myFoundationId, busy, onClose, onTake, onUntake, onResolve }: {
+export default function ReportDetailModal({ report, myFoundationId, readOnly = false, busy, onClose, onTake, onUntake, onResolve }: {
   report: Report
   myFoundationId: number | null
+  // Administración solo mira: sin tomar, deshacer ni resolver (HU-AD)
+  readOnly?: boolean
   busy: boolean
   onClose: () => void
   onTake: () => void
@@ -22,7 +24,8 @@ export default function ReportDetailModal({ report, myFoundationId, busy, onClos
   const photo = mediaUrl(report.photo_url)
   const conditions = labelList(reportConditionLabels, report.conditions)
   const behaviors = labelList(reportBehaviorLabels, report.behaviors)
-  const action = reportAction(report, myFoundationId)
+  const action = readOnly ? null : reportAction(report, myFoundationId)
+  const resolvable = !readOnly && canResolve(report, myFoundationId)
 
   useEffect(() => {
     const element = dialog.current
@@ -63,10 +66,10 @@ export default function ReportDetailModal({ report, myFoundationId, busy, onClos
         {!report.foundation_name && report.seen_at && <p className="mt-4 text-sm text-base-600">Una fundación ya vio este reporte.</p>}
       </div>
 
-      {(action || canResolve(report, myFoundationId)) && <footer className="flex flex-wrap gap-3 border-t border-base-200 px-6 py-5">
+      {(action || resolvable) && <footer className="flex flex-wrap gap-3 border-t border-base-200 px-6 py-5">
         {action === 'take' && <button disabled={busy} onClick={onTake} className="button-primary"><HandHeart size={16} />Lo tomamos</button>}
         {action === 'untake' && <button disabled={busy} onClick={onUntake} className="button-secondary"><Undo2 size={16} />Deshacer toma</button>}
-        {canResolve(report, myFoundationId) && <button disabled={busy} onClick={onResolve} className="button-secondary"><CheckCircle2 size={16} />Marcar como resuelto</button>}
+        {resolvable && <button disabled={busy} onClick={onResolve} className="button-secondary"><CheckCircle2 size={16} />Marcar como resuelto</button>}
       </footer>}
     </div>
   </dialog>
