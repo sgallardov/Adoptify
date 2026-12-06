@@ -75,6 +75,7 @@ class FakeApi {
   // Nombre y contraseña de Matías: se pueden cambiar desde el Perfil
   String matiasName = matias['full_name'] as String;
   String matiasPassword = 'Adoptante2026';
+  String? matiasPhone;
   // Verificación en dos pasos de Matías (HU-I). El código bueno es 123456; 999999 simula uno vencido.
   bool twoFactor = false;
   // Postulación a hogar temporal de Matías (HU-B): null hasta que postula, como en el backend
@@ -674,9 +675,13 @@ class FakeApi {
             return _json(422, {'detail': [{'loc': ['body', 'full_name'], 'msg': 'Nombre: debe tener al menos 2 caracteres.', 'type': 'string_too_short'}]});
           }
           matiasName = name;
+          if (body.containsKey('phone')) {
+            final digits = (body['phone'] as String).replaceAll(RegExp(r'[\s\-().]'), '');
+            matiasPhone = digits.isEmpty ? null : '+56${digits.substring(digits.length - 9)}';
+          }
         }
         if (authorization == 'Bearer $validToken') {
-          return _json(200, {...matias, 'full_name': matiasName, 'two_factor_enabled': twoFactor});
+          return _json(200, {...matias, 'full_name': matiasName, 'phone': matiasPhone, 'two_factor_enabled': twoFactor});
         }
         if (authorization == 'Bearer $foundationToken')
           return _json(200, patitas);

@@ -268,9 +268,12 @@ async def me(current_user: User = Depends(get_current_user)):
 @router.patch(
     "/me",
     response_model=UserPublic,
-    summary="Editar mi nombre",
-    description="Cambia el nombre completo con las mismas reglas del registro (2 a 255 caracteres, sin espacios al borde).",
-    responses={401: {"description": "Token ausente, inválido o expirado"}, 422: {"description": "Nombre inválido"}},
+    summary="Editar mi nombre y teléfono",
+    description=(
+        "Cambia el nombre completo con las mismas reglas del registro (2 a 255 caracteres, sin espacios al borde). "
+        "El teléfono es opcional: un celular chileno se guarda como +569XXXXXXXX; vacío lo borra y sin el campo no cambia."
+    ),
+    responses={401: {"description": "Token ausente, inválido o expirado"}, 422: {"description": "Nombre o teléfono inválido"}},
 )
 async def update_me(
     payload: ProfileUpdate,
@@ -278,12 +281,14 @@ async def update_me(
     db: AsyncSession = Depends(get_db),
 ):
     current_user.full_name = payload.full_name
+    if "phone" in payload.model_fields_set:
+        current_user.phone = payload.phone
     try:
         await db.commit()
         await db.refresh(current_user)
     except SQLAlchemyError as exc:
         await db.rollback()
-        raise HTTPException(status_code=503, detail="No se pudo guardar tu nombre.") from exc
+        raise HTTPException(status_code=503, detail="No se pudieron guardar tus datos.") from exc
     return current_user
 
 

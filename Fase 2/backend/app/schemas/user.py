@@ -1,3 +1,4 @@
+import re
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -45,14 +46,38 @@ class UserCreate(BaseModel):
         return clean
 
 
+_CHILEAN_MOBILE = re.compile(r"^(?:\+?56)?9\d{8}$")
+
+
+def normalize_phone(value: str | None) -> str | None:
+    """Celular chileno guardado como +569XXXXXXXX. Vacío = sin teléfono."""
+    if value is None:
+        return None
+    digits = re.sub(r"[\s\-().]", "", value)
+    if not digits:
+        return None
+    if not _CHILEAN_MOBILE.match(digits):
+        raise ValueError("El teléfono debe ser un celular chileno, por ejemplo +56 9 1234 5678")
+    return "+56" + digits[-9:]
+
+
 class ProfileUpdate(BaseModel):
-    """Datos que la persona puede cambiar de su cuenta. Mismas reglas del nombre que en el registro."""
+    """
+    Datos que la persona puede cambiar de su cuenta. Mismas reglas del nombre que en el registro.
+    El teléfono es opcional: si no viene se deja como está; si viene vacío se borra.
+    """
     full_name: str = Field(..., min_length=2, max_length=255)
+    phone: str | None = Field(None, max_length=50, description="Celular chileno (+56 9 XXXX XXXX); vacío lo borra")
 
     @field_validator("full_name")
     @classmethod
     def validate_full_name(cls, value: str) -> str:
         return UserCreate.validate_full_name(value)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value: str | None) -> str | None:
+        return normalize_phone(value)
 
 
 class PasswordChange(BaseModel):
@@ -76,6 +101,7 @@ class UserPublic(BaseModel):
     email: EmailStr
     rut: str
     full_name: str
+    phone: str | None = None
     role: str
     two_factor_enabled: bool = False
 

@@ -8,6 +8,7 @@ class AppUser {
     required this.rut,
     required this.fullName,
     required this.role,
+    this.phone,
     this.twoFactorEnabled = false,
   });
 
@@ -17,6 +18,7 @@ class AppUser {
         rut: json['rut'] as String,
         fullName: json['full_name'] as String,
         role: json['role'] as String,
+        phone: json['phone'] as String?,
         twoFactorEnabled: json['two_factor_enabled'] as bool? ?? false,
       );
 
@@ -25,6 +27,8 @@ class AppUser {
   final String rut;
   final String fullName;
   final String role;
+  // Celular chileno como +569XXXXXXXX; null si no lo ha agregado
+  final String? phone;
   // Verificación en dos pasos por correo (HU-I)
   final bool twoFactorEnabled;
 
@@ -110,9 +114,9 @@ class AuthService {
 
   Future<AppUser> fetchMe() async => AppUser.fromJson(await _api.get('/auth/me') as Map<String, dynamic>);
 
-  // Mismas reglas del nombre que en el registro (la API valida de nuevo)
-  Future<AppUser> updateProfile(String fullName) async =>
-      AppUser.fromJson(await _api.patch('/auth/me', {'full_name': fullName}) as Map<String, dynamic>);
+  // Mismas reglas del nombre que en el registro (la API valida de nuevo). Teléfono vacío = borrarlo.
+  Future<AppUser> updateProfile(String fullName, String phone) async =>
+      AppUser.fromJson(await _api.patch('/auth/me', {'full_name': fullName, 'phone': phone}) as Map<String, dynamic>);
 
   // Contraseña actual incorrecta: 400, no 401, así la sesión no se cierra
   Future<void> changePassword(String currentPassword, String newPassword) async {
