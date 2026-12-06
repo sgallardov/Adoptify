@@ -7,6 +7,7 @@ import type { MyFoundation, Report } from '../services/reports'
 import { errorMessage } from '../services/api'
 import Feedback from '../components/Feedback'
 import PageHeading from '../components/PageHeading'
+import { useAuth } from '../hooks/useAuth'
 import ReportDetailModal from '../components/ReportDetailModal'
 import ReportFiltersBar from '../components/ReportFiltersBar'
 import ReportsMap from '../components/ReportsMap'
@@ -23,6 +24,8 @@ export default function Reports() {
   // Reporte elegido en el mapa: se abre su detalle en un modal (HU-AI)
   const [detailId, setDetailId] = useState<number | null>(null)
   const myFoundationId = foundation?.id ?? null
+  // El administrador ve el mapa y los casos, pero no toma ni resuelve (HU-AD)
+  const readOnly = useAuth().user?.role === 'admin'
   // Centro de la búsqueda: la sede de la fundación de la sesión
   const origin = foundation?.origin ?? null
 
@@ -59,14 +62,14 @@ export default function Reports() {
   const detail = detailId !== null ? reports?.find(item => item.id === detailId) ?? null : null
   const filteredReports = reports ? filterReports(reports, filters) : null
   return <>
-    <PageHeading eyebrow="Respuesta coordinada" title="Reportes cercanos" description="Toma un caso para coordinar su rescate; si te equivocaste, puedes deshacer la toma. Los casos de otra fundación no se pueden tomar." />
+    <PageHeading eyebrow={readOnly ? 'Administración' : 'Respuesta coordinada'} title={readOnly ? 'Mapa y reportes' : 'Reportes cercanos'} description={readOnly ? 'Mira los reportes sin resolver y las veterinarias de la plataforma. Es una vista de solo lectura: los casos los toman las fundaciones.' : "Toma un caso para coordinar su rescate; si te equivocaste, puedes deshacer la toma. Los casos de otra fundación no se pueden tomar."} />
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-base-200 bg-surface p-5">
       <div>
         <h2 className="font-semibold">Zona de búsqueda</h2>
         <p className="mt-1 text-sm text-base-600">
           {origin
             ? `Reportes sin resolver a menos de ${radiusKm} km de la ubicación de tu fundación. Son los mismos que ve una persona en la app con esta ubicación y este radio.`
-            : `Tu fundación no tiene ubicación registrada: se muestran los reportes sin resolver a menos de ${NO_LOCATION_RADIUS_KM} km de Santiago, igual que la app cuando no tiene tu ubicación.`}
+            : readOnly ? `Se muestran los reportes sin resolver a menos de ${NO_LOCATION_RADIUS_KM} km de Santiago, igual que la app cuando no tiene la ubicación de la persona.` : `Tu fundación no tiene ubicación registrada: se muestran los reportes sin resolver a menos de ${NO_LOCATION_RADIUS_KM} km de Santiago, igual que la app cuando no tiene tu ubicación.`}
         </p>
       </div>
       {origin && <div>
@@ -94,7 +97,7 @@ export default function Reports() {
       {!report.foundation_name && report.seen_at && <p className="mt-3 text-sm text-base-600">Una fundación ya vio este reporte.</p>}
       <div className="mt-5"><button onClick={() => setDetailId(report.id)} className="button-secondary">Ver detalle</button></div>
     </article>)}</div>
-    {detail && <ReportDetailModal report={detail} myFoundationId={myFoundationId} busy={busy === detail.id} onClose={() => setDetailId(null)}
+    {detail && <ReportDetailModal report={detail} myFoundationId={myFoundationId} readOnly={readOnly} busy={busy === detail.id} onClose={() => setDetailId(null)}
       onTake={() => action(detail.id, takeReport)} onUntake={() => action(detail.id, untakeReport)} onResolve={() => action(detail.id, resolveReport)} />}
   </>
 }
