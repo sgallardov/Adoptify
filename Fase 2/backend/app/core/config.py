@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:5000"
 
     # Un reporte deja de aparecer en el mapa pasados estos días desde que se creó
-    REPORT_TTL_DAYS: int = 30
+    # (plazo acordado con el equipo: 3 días, igual para todos los estados no resueltos)
+    REPORT_TTL_DAYS: int = 3
 
     # Autenticación JWT
     SECRET_KEY: str = "cambiar-esta-clave-en-produccion"
