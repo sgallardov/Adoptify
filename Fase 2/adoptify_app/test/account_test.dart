@@ -25,30 +25,56 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  group('editar nombre', () {
+  group('editar perfil', () {
     testWidgets('guarda el nombre sin espacios al borde y el Perfil lo muestra', (tester) async {
       final api = FakeApi();
       await openProfile(tester, api);
-      await tapVisible(tester, find.text('Editar nombre'));
+      await tapVisible(tester, find.text('Editar perfil'));
 
       await tester.enterText(find.byKey(const ValueKey('edit-full-name')), '  Matías Morales  ');
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Guardar'));
 
       final request = api.requests.lastWhere((r) => r.method == 'PATCH' && r.url.path == '/auth/me');
-      expect(jsonDecode(request.body), {'full_name': 'Matías Morales'});
+      expect(jsonDecode(request.body), {'full_name': 'Matías Morales', 'phone': ''});
       expect(find.text('Matías Morales'), findsOneWidget);
-      expect(find.text('Guardamos tu nombre.'), findsOneWidget);
+      expect(find.text('Guardamos tus datos.'), findsOneWidget);
     });
 
     testWidgets('pide al menos 2 caracteres, igual que el registro', (tester) async {
       final api = FakeApi();
       await openProfile(tester, api);
-      await tapVisible(tester, find.text('Editar nombre'));
+      await tapVisible(tester, find.text('Editar perfil'));
 
       await tester.enterText(find.byKey(const ValueKey('edit-full-name')), ' M ');
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Guardar'));
 
       expect(find.text('El nombre debe tener al menos 2 caracteres.'), findsOneWidget);
+      expect(api.requests.where((r) => r.method == 'PATCH'), isEmpty);
+    });
+
+    testWidgets('guarda el teléfono y el Perfil lo muestra normalizado', (tester) async {
+      final api = FakeApi();
+      await openProfile(tester, api);
+      expect(find.text('Sin agregar'), findsOneWidget);
+      await tapVisible(tester, find.text('Editar perfil'));
+
+      await tester.enterText(find.byKey(const ValueKey('edit-phone')), '9 1234 5678');
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Guardar'));
+
+      final request = api.requests.lastWhere((r) => r.method == 'PATCH' && r.url.path == '/auth/me');
+      expect(jsonDecode(request.body)['phone'], '9 1234 5678');
+      expect(find.text('+56912345678'), findsOneWidget);
+    });
+
+    testWidgets('rechaza un teléfono que no es celular chileno sin llamar a la API', (tester) async {
+      final api = FakeApi();
+      await openProfile(tester, api);
+      await tapVisible(tester, find.text('Editar perfil'));
+
+      await tester.enterText(find.byKey(const ValueKey('edit-phone')), '12345');
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Guardar'));
+
+      expect(find.text('Ingresa un celular chileno, por ejemplo +56 9 1234 5678.'), findsOneWidget);
       expect(api.requests.where((r) => r.method == 'PATCH'), isEmpty);
     });
   });

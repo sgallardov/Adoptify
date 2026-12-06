@@ -109,8 +109,8 @@ Mismo formato y mismas cuentas que el login del portal web:
   vuelve a pedir la contraseña. Se activa en el Perfil (adoptante y fundación) con la tarjeta
   **Verificación en dos pasos** (`features/auth/two_factor_card.dart`): llega un código al correo y queda activa al
   ingresarlo; desactivarla pide la contraseña. Piezas compartidas en `features/auth/verification_code.dart`.
-- La pestaña **Perfil** (`/cuenta`) muestra nombre, rol, correo y RUT, y permite cerrar sesión. **Editar nombre**
-  (`PATCH /auth/me`, mismas reglas del registro) y **Cambiar contraseña** (`POST /auth/change-password`, pide la actual
+- La pestaña **Perfil** (`/cuenta`) muestra nombre, rol, correo, RUT y teléfono, y permite cerrar sesión. **Editar perfil**
+  (nombre y teléfono opcional; `PATCH /auth/me`, mismas reglas del registro y celular chileno) y **Cambiar contraseña** (`POST /auth/change-password`, pide la actual
   y repetir la nueva) se abren en diálogos (`features/account/account_dialogs.dart`). Una contraseña actual incorrecta
   responde `400`: el diálogo muestra el error y la sesión sigue abierta. El correo y el RUT no se editan.
   "Activar" la verificación en dos pasos es un botón secundario: la acción principal del Perfil es **Quiero adoptar**.
