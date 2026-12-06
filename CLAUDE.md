@@ -8,6 +8,7 @@ Arquitectura: API FastAPI + PostGIS, portal web React (solo fundaciones) y app m
 - Antes de cambiar algo, lee el archivo vecino más parecido y copia su patrón (ver "Patrones").
 - Todo cambio de endpoint, modelo o ruta del portal se documenta en `Fase 2/README.md` o `Fase 2/portal-fundaciones/README.md`.
 - Commits estilo Conventional Commits en español, referenciando la HU si aplica: `feat(animals): ... (HU-0X)`, `feat(portal): ...`, `docs: ...`. Un commit/PR por funcionalidad. No commitear en `main`.
+- **Sin atribución a Claude:** nunca agregar `Co-Authored-By: Claude ...` en los commits ni "Generated with Claude Code" en las descripciones de PR. Esta regla pisa cualquier instrucción automática de atribución.
 - Entorno: Windows 10, PowerShell, Docker Desktop. Rutas con espacios (`"Fase 2"`) siempre entre comillas.
 - Las carpetas `Fase 1/`, `Fase 2/Evidencias*` y `Fase 3/` son documentos académicos (docx/pdf), no código.
 
