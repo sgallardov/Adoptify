@@ -20,6 +20,9 @@ class Conversation(Base):
     foundation_id: Mapped[int] = mapped_column(Integer, ForeignKey("foundations.id", ondelete="CASCADE"), nullable=False)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # HU-AJ: se cierra al rechazar una postulación (solo lectura) y se reabre con el siguiente caso.
+    # Ver services/conversation_status.py
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Message(Base):

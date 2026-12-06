@@ -192,6 +192,12 @@ class FakeApi {
   static const questionnaireFinished =
       '¡Gracias por responder! Enviamos tus respuestas a la fundación; te contaremos por aquí cómo sigue tu postulación.';
 
+  // HU-AJ: la fundación rechazó la postulación; el chat queda en solo lectura
+  static const chatClosedDetail = 'Esta conversación está cerrada: la postulación fue rechazada.';
+  void closeConversation(int conversationId) {
+    conversations.firstWhere((c) => c['id'] == conversationId)['closed'] = true;
+  }
+
   // La fundación escribe desde el portal: llega a la app en la siguiente vuelta del sondeo
   void foundationWrites(int conversationId, String body) {
     chatMessages[conversationId]!.add({'id': _nextMessageId++, 'body': body, 'created_at': '2026-11-15T12:30:00Z',
@@ -501,8 +507,10 @@ class FakeApi {
       final messages = chatMessages[conversationId];
       if (!inChat || messages == null) return _json(404, {'detail': 'Conversación no encontrada.'});
       // Responder la pregunta pendiente del cuestionario (HU-G3)
+      final closed = conversations.any((c) => c['id'] == conversationId && c['closed'] == true);
       if (chat.group(3) != null) {
         if (asFoundation) return _json(403, {'detail': 'Solo quien postula puede responder el cuestionario.'});
+        if (closed) return _json(409, {'detail': chatClosedDetail});
         final form = formRequests[int.parse(chat.group(3)!)];
         if (form == null || form['conversation_id'] != conversationId) {
           return _json(404, {'detail': 'Cuestionario no encontrado.'});
@@ -532,6 +540,8 @@ class FakeApi {
         return _json(201, [for (final m in messages.sublist(before)) _messageJson(m, asFoundation: false)]);
       }
       if (request.method == 'POST') {
+        // HU-AJ: un chat cerrado no acepta mensajes
+        if (closed) return _json(409, {'detail': chatClosedDetail});
         final message = <String, dynamic>{'id': _nextMessageId++, 'body': (body['body'] as String).trim(),
           'created_at': '2026-11-15T12:20:00Z', 'from_foundation': asFoundation};
         messages.add(message);
@@ -564,6 +574,8 @@ class FakeApi {
           conversations.add(conversation);
           chatMessages[conversation['id'] as int] = [];
         }
+        // Como el backend: "Conversar" reabre un chat cerrado por un rechazo
+        conversation['closed'] = false;
         if (animalId != null) startQuestionnaire(conversation['id'] as int, animalId);
         return _json(existing.isEmpty ? 201 : 200, _conversationJson(conversation, asFoundation: true));
       }

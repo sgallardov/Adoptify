@@ -203,6 +203,11 @@ lo pide al cambiar de página, cada 15 s y apenas un chat queda leído) y cada c
 (`components/UnreadBadge.tsx`; texto en `services/unreadBadge.ts`, con test). Al abrir un chat la API lo deja leído
 y el contador vuelve a 0; el chat abierto nunca muestra contador. Sin mensajes nuevos no se muestra.
 
+**Chat cerrado (HU-AJ):** al rechazar una postulación (*No continuar* o *Rechazar* en el cuestionario) el chat con
+esa persona queda en solo lectura: la lista lo marca *Cerrada* y el chat muestra el aviso **Conversación cerrada** en
+lugar del formulario. Si la API rechaza un envío con `409` (otro socio lo cerró mientras estaba abierto), el aviso
+aparece al tiro. Se reabre con el siguiente caso (postulación nueva, *Invitar a conversar*, aprobar o *Conversar*).
+
 **Cuestionario de adopción (HU-G3):** **Conversar** en los Interesados de una mascota (`/animales/:id`) abre el chat
 y le hace a la persona las preguntas de *Mi fundación* una a una; en el chat se ven como "Pregunta automática 3 de 8".
 Junto a la persona aparece el avance ("Respondiendo 3 de 8") y, al terminar, **Ver postulación**: un pop-up
