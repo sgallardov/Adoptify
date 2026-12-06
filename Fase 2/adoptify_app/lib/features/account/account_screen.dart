@@ -112,17 +112,18 @@ class _Profile extends StatelessWidget {
                   const Divider(),
                   _InfoRow(icon: Icons.mail_outline, label: 'Correo', value: user.email),
                   _InfoRow(icon: Icons.badge_outlined, label: 'RUT', value: user.rut),
+                  _InfoRow(icon: Icons.phone_outlined, label: 'Teléfono', value: user.phone ?? 'Sin agregar'),
                   const SizedBox(height: AdoptifySpacing.md),
-                  // El correo y el RUT identifican la cuenta y no se editan; el nombre y la contraseña sí
+                  // El correo y el RUT identifican la cuenta y no se editan; el nombre, el teléfono y la contraseña sí
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: AdoptifySpacing.sm,
                     runSpacing: AdoptifySpacing.sm,
                     children: [
                       TextButton.icon(
-                        onPressed: () => showEditNameDialog(context),
+                        onPressed: () => showEditProfileDialog(context),
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Editar nombre'),
+                        label: const Text('Editar perfil'),
                       ),
                       TextButton.icon(
                         onPressed: () => showChangePasswordDialog(context),

@@ -72,6 +72,33 @@ async def test_edit_full_name_uses_registration_rules_in_spanish(async_client, a
     assert blank.json()["detail"][0]["msg"] == "El nombre debe tener al menos 2 caracteres"
 
 
+@pytest.mark.parametrize("raw", ["+56 9 1234 5678", "912345678", "56912345678", "9 1234-5678"])
+async def test_edit_phone_accepts_chilean_mobile_and_normalizes(async_client, accounts, raw):
+    headers = accounts["headers"]["adopter"]
+    response = await async_client.patch("/api/v1/auth/me", json={"full_name": "Test adopter", "phone": raw}, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["phone"] == "+56912345678"
+    assert (await async_client.get("/api/v1/auth/me", headers=headers)).json()["phone"] == "+56912345678"
+
+
+@pytest.mark.parametrize("raw", ["12345", "+56 2 2345 6789", "+1 555 123 4567", "abc"])
+async def test_edit_phone_rejects_invalid_format(async_client, accounts, raw):
+    headers = accounts["headers"]["adopter"]
+    response = await async_client.patch("/api/v1/auth/me", json={"full_name": "Test adopter", "phone": raw}, headers=headers)
+    assert response.status_code == 422
+    assert "celular chileno" in response.json()["detail"][0]["msg"]
+
+
+async def test_edit_phone_empty_clears_and_missing_keeps(async_client, accounts):
+    headers = accounts["headers"]["adopter"]
+    await async_client.patch("/api/v1/auth/me", json={"full_name": "Test adopter", "phone": "+56 9 1234 5678"}, headers=headers)
+    kept = await async_client.patch("/api/v1/auth/me", json={"full_name": "Test adopter"}, headers=headers)
+    assert kept.json()["phone"] == "+56912345678"
+    cleared = await async_client.patch("/api/v1/auth/me", json={"full_name": "Test adopter", "phone": ""}, headers=headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["phone"] is None
+
+
 async def test_edit_requires_login(async_client):
     response = await async_client.patch("/api/v1/auth/me", json={"full_name": "Alguien"})
     assert response.status_code == 401
