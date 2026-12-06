@@ -4,10 +4,11 @@ import { Link, useParams } from 'react-router'
 import { ArrowLeft, MessageCircle, Send, UserRound } from 'lucide-react'
 import Feedback from '../components/Feedback'
 import PageHeading from '../components/PageHeading'
+import UnreadBadge from '../components/UnreadBadge'
 import { errorMessage } from '../services/api'
 import {
   CONVERSATIONS_POLL_MS, MAX_MESSAGE_LENGTH, MESSAGES_POLL_MS,
-  fetchConversations, fetchMessages, sendMessage,
+  fetchConversations, fetchMessages, notifyMessagesRead, sendMessage,
 } from '../services/conversations'
 import type { Conversation, Message } from '../services/conversations'
 import { usePolling } from '../hooks/usePolling'
@@ -58,6 +59,11 @@ export default function Messages() {
     })
   }
 
+  // El chat abierto queda leído: su contador vuelve a 0 sin esperar al sondeo
+  function onRead(conversationId: number) {
+    setConversations(items => items?.map(item => item.id === conversationId ? { ...item, unread_count: 0 } : item) ?? items)
+  }
+
   const selected = conversations?.find(item => item.id === selectedId) ?? null
 
   return <>
@@ -69,7 +75,10 @@ export default function Messages() {
         {conversations.length === 0
           ? <div className="p-5"><Feedback kind="empty" title="Aún no tienes conversaciones" description="Abre una desde Mis animales (Interesados) o desde Hogares temporales con el botón Conversar." compact /></div>
           : <ul className="divide-y divide-base-100">
-            {conversations.map(item => <li key={item.id}>
+            {conversations.map(item => {
+              // El chat abierto nunca muestra contador: lo que llega ahí ya se está viendo
+              const unread = item.id === selectedId ? 0 : item.unread_count
+              return <li key={item.id}>
               <Link to={`/mensajes/${item.id}`} aria-current={item.id === selectedId ? 'page' : undefined}
                 className={`flex items-start gap-3 px-4 py-3.5 transition-colors ${item.id === selectedId ? 'bg-brand-50' : 'hover:bg-base-50'}`}>
                 <UserRound size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-700" />
@@ -78,12 +87,16 @@ export default function Messages() {
                     <span className="truncate text-sm font-semibold text-base-900">{item.user_name}</span>
                     {item.last_message && <span className="shrink-0 text-xs text-base-500">{shortDate(item.last_message.created_at)}</span>}
                   </span>
-                  <span className="block truncate text-sm text-base-500">
-                    {item.last_message ? `${item.last_message.from_foundation ? 'Tú: ' : ''}${item.last_message.body}` : 'Sin mensajes todavía'}
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={`block truncate text-sm ${unread > 0 ? 'font-medium text-base-800' : 'text-base-500'}`}>
+                      {item.last_message ? `${item.last_message.from_foundation ? 'Tú: ' : ''}${item.last_message.body}` : 'Sin mensajes todavía'}
+                    </span>
+                    <UnreadBadge count={unread} />
                   </span>
                 </span>
               </Link>
-            </li>)}
+            </li>
+            })}
           </ul>}
       </aside>
       <section aria-label="Conversación" className={`min-w-0 flex-col ${selectedId === null ? 'hidden lg:flex' : 'flex'}`}>
@@ -94,13 +107,13 @@ export default function Messages() {
           <Feedback kind="error" title="No encontramos esta conversación" description="Puede que no pertenezca a tu fundación." compact />
           <Link to="/mensajes" className="button-secondary mt-4"><ArrowLeft size={16} />Volver a mensajes</Link>
         </div>}
-        {selected && <ChatPanel key={selected.id} conversation={selected} onSent={message => onSent(selected.id, message)} />}
+        {selected && <ChatPanel key={selected.id} conversation={selected} onSent={message => onSent(selected.id, message)} onRead={() => onRead(selected.id)} />}
       </section>
     </div>}
   </>
 }
 
-function ChatPanel({ conversation, onSent }: { conversation: Conversation; onSent: (message: Message) => void }) {
+function ChatPanel({ conversation, onSent, onRead }: { conversation: Conversation; onSent: (message: Message) => void; onRead: () => void }) {
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -113,16 +126,31 @@ function ChatPanel({ conversation, onSent }: { conversation: Conversation; onSen
   useEffect(() => {
     const controller = new AbortController()
     fetchMessages(conversation.id, controller.signal)
-      .then(items => { if (!controller.signal.aborted) setMessages(items) })
+      .then(items => {
+        if (controller.signal.aborted) return
+        setMessages(items)
+        markRead()
+      })
       .catch(failure => { if (!controller.signal.aborted) setError(errorMessage(failure, 'No pudimos cargar los mensajes.')) })
     return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversation.id, attempt])
+
+  // La API ya dejó el chat leído al entregar los mensajes: se avisa a la lista y al menú
+  function markRead() {
+    onRead()
+    notifyMessagesRead()
+  }
 
   // Solo pide lo posterior al último mensaje visto
   usePolling(signal => {
     if (messages === null) return
     fetchMessages(conversation.id, signal, lastId ?? 0)
-      .then(items => { if (!signal.aborted && items.length) setMessages(current => merge(current, items)) })
+      .then(items => {
+        if (signal.aborted || !items.length) return
+        setMessages(current => merge(current, items))
+        markRead()
+      })
       .catch(() => {})
   }, MESSAGES_POLL_MS, [conversation.id, lastId, messages === null])
 
@@ -139,6 +167,7 @@ function ChatPanel({ conversation, onSent }: { conversation: Conversation; onSen
       setMessages(current => merge(current, [message]))
       setDraft('')
       onSent(message)
+      markRead()
     } catch (failure) {
       setSendError(errorMessage(failure, 'No se pudo enviar el mensaje. Inténtalo de nuevo.'))
     } finally {

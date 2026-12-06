@@ -198,6 +198,11 @@ Sin WebSockets: `hooks/usePolling.ts` pide la lista cada 15 s y los mensajes nue
 (`after_id`), solo mientras la pestaña está visible. Un fallo del sondeo no borra lo que ya se ve. Llamadas en
 `services/conversations.ts`, pantalla en `pages/Messages.tsx`.
 
+**Mensajes no leídos:** el menú muestra **+n** junto a *Mensajes* con el total (`hooks/useUnreadMessages.ts`, que
+lo pide al cambiar de página, cada 15 s y apenas un chat queda leído) y cada chat de la lista muestra los suyos
+(`components/UnreadBadge.tsx`; texto en `services/unreadBadge.ts`, con test). Al abrir un chat la API lo deja leído
+y el contador vuelve a 0; el chat abierto nunca muestra contador. Sin mensajes nuevos no se muestra.
+
 **Cuestionario de adopción (HU-G3):** **Conversar** en los Interesados de una mascota (`/animales/:id`) abre el chat
 y le hace a la persona las preguntas de *Mi fundación* una a una; en el chat se ven como "Pregunta automática 3 de 8".
 Junto a la persona aparece el avance ("Respondiendo 3 de 8") y, al terminar, **Ver postulación**: un pop-up

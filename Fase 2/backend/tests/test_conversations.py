@@ -194,3 +194,100 @@ async def test_message_length_limit_is_1000_characters(async_client, world):
     assert (await async_client.post(messages_url, json={"body": "a" * 1001}, headers=headers)).status_code == 422
     assert (await async_client.post(messages_url, json={"body": ""}, headers=headers)).status_code == 422
     assert (await async_client.post(messages_url, json={"body": "   "}, headers=headers)).status_code == 422
+
+
+# --- Mensajes no leídos (contador +n) ---
+
+async def unread(client: AsyncClient, world: dict, who: str) -> tuple[int, dict[int, int]]:
+    """Total del menú y contador de cada conversación de la lista, para una cuenta."""
+    total = await client.get(f"{URL}/unread", headers=world["headers"][who])
+    assert total.status_code == 200
+    listed = await client.get(URL, headers=world["headers"][who])
+    return total.json()["total"], {c["id"]: c["unread_count"] for c in listed.json()}
+
+
+async def test_messages_from_the_other_side_count_as_unread_until_the_chat_is_opened(async_client, world):
+    conversation_id = (await open_chat(async_client, world, "a", "liker")).json()["id"]
+    messages_url = f"{URL}/{conversation_id}/messages"
+    for body in ("Hola", "¿Sigues interesada?"):
+        await async_client.post(messages_url, json={"body": body}, headers=world["headers"]["a"])
+
+    assert await unread(async_client, world, "liker") == (2, {conversation_id: 2})
+    # Lo propio no cuenta: quien escribió no tiene nada nuevo
+    assert await unread(async_client, world, "a") == (0, {conversation_id: 0})
+
+    # Al abrir el chat vuelve a 0
+    await async_client.get(messages_url, headers=world["headers"]["liker"])
+    assert await unread(async_client, world, "liker") == (0, {conversation_id: 0})
+
+    # Un mensaje nuevo suma 1, y el sondeo con after_id también lo deja leído
+    last = await async_client.post(messages_url, json={"body": "¿Hola?"}, headers=world["headers"]["a"])
+    assert await unread(async_client, world, "liker") == (1, {conversation_id: 1})
+    await async_client.get(messages_url, params={"after_id": last.json()["id"] - 1}, headers=world["headers"]["liker"])
+    assert (await unread(async_client, world, "liker"))[0] == 0
+
+
+async def test_each_foundation_member_has_its_own_counter(async_client, world):
+    conversation_id = (await open_chat(async_client, world, "a", "liker")).json()["id"]
+    messages_url = f"{URL}/{conversation_id}/messages"
+    await async_client.post(messages_url, json={"body": "¡Hola! Me interesa"}, headers=world["headers"]["liker"])
+    assert (await unread(async_client, world, "a"))[0] == 1
+    assert (await unread(async_client, world, "a2"))[0] == 1
+
+    # Lo leyó un socio: el otro todavía no
+    await async_client.get(messages_url, headers=world["headers"]["a"])
+    assert (await unread(async_client, world, "a"))[0] == 0
+    assert (await unread(async_client, world, "a2"))[0] == 1
+    # Lo que escribe otro socio no es nuevo para la fundación
+    await async_client.post(messages_url, json={"body": "Te respondo yo"}, headers=world["headers"]["a"])
+    assert (await unread(async_client, world, "a2"))[0] == 1
+
+
+async def test_writing_in_the_chat_marks_it_as_read(async_client, world):
+    conversation_id = (await open_chat(async_client, world, "a", "liker")).json()["id"]
+    messages_url = f"{URL}/{conversation_id}/messages"
+    await async_client.post(messages_url, json={"body": "Hola"}, headers=world["headers"]["a"])
+    await async_client.post(messages_url, json={"body": "¡Hola!"}, headers=world["headers"]["liker"])
+    assert (await unread(async_client, world, "liker"))[0] == 0
+
+
+async def test_total_adds_every_conversation(async_client, world):
+    with_a = (await open_chat(async_client, world, "a", "foster")).json()["id"]
+    with_b = (await open_chat(async_client, world, "b", "foster")).json()["id"]
+    await async_client.post(f"{URL}/{with_a}/messages", json={"body": "Hola desde A"}, headers=world["headers"]["a"])
+    for body in ("Hola desde B", "¿Tienes espacio?"):
+        await async_client.post(f"{URL}/{with_b}/messages", json={"body": body}, headers=world["headers"]["b"])
+    assert await unread(async_client, world, "foster") == (3, {with_a: 1, with_b: 2})
+    # Quien no tiene conversaciones ve 0
+    assert await unread(async_client, world, "stranger") == (0, {})
+
+
+async def test_questionnaire_questions_count_and_answering_keeps_the_chat_read(async_client, world):
+    opened = await async_client.post(
+        URL, json={"user_id": world["users"]["liker"].id, "animal_id": world["animals"][0].id}, headers=world["headers"]["a"],
+    )
+    conversation_id = opened.json()["id"]
+    messages_url = f"{URL}/{conversation_id}/messages"
+    # Las preguntas automáticas (sin remitente) son nuevas para el adoptante
+    total, _ = await unread(async_client, world, "liker")
+    assert total >= 1
+
+    messages = (await async_client.get(messages_url, headers=world["headers"]["liker"])).json()
+    question = next(m for m in messages if m["kind"] == "question")["question"]
+    assert (await unread(async_client, world, "liker"))[0] == 0
+
+    # La respuesta trae la siguiente pregunta: ya la vio, así que no cuenta como nueva
+    answered = await async_client.post(
+        f"{URL}/{conversation_id}/forms/{question['form_id']}/answer",
+        json={"answer": True if question["kind"] == "yes_no" else question["options"][0] if question["options"] else "Sí"},
+        headers=world["headers"]["liker"],
+    )
+    assert answered.status_code == 201
+    assert len(answered.json()) == 2
+    assert (await unread(async_client, world, "liker"))[0] == 0
+    # La fundación sí tiene una respuesta nueva
+    assert (await unread(async_client, world, "a"))[0] == 1
+
+
+async def test_unread_requires_login(async_client, world):
+    assert (await async_client.get(f"{URL}/unread")).status_code == 401
