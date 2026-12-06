@@ -6,6 +6,7 @@ import '../../shared/widgets/adoptify_logo.dart';
 import '../../shared/widgets/message_box.dart';
 import 'auth_controller.dart';
 import 'auth_service.dart';
+import 'password_strength.dart';
 import 'verification_code.dart';
 
 // Inicio de sesión único: adoptantes y fundaciones entran por el mismo formulario.
@@ -247,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           _Field(
                             label: 'Contraseña',
                             controller: _password,
-                            hint: _isRegister ? 'Mínimo 8 caracteres' : 'Tu contraseña',
+                            hint: _isRegister ? 'Crea una contraseña segura' : 'Tu contraseña',
                             obscureText: true,
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) => _submit(),
@@ -255,12 +256,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             validator: (value) {
                               final password = value ?? '';
                               if (password.isEmpty) return 'Ingresa tu contraseña';
-                              if (_isRegister && password.length < 8) {
-                                return 'La contraseña debe tener al menos 8 caracteres';
-                              }
-                              return null;
+                              return _isRegister ? validateNewPassword(password) : null;
                             },
                           ),
+                          if (_isRegister) PasswordStrengthMeter(controller: _password),
                           if (_error != null) ...[
                             const SizedBox(height: AdoptifySpacing.lg),
                             MessageBox.error(message: _error!),

@@ -12,7 +12,7 @@ from app.models.foundation import Foundation
 from app.models.user import User
 from app.services import geocoding
 
-PASSWORD = "ClaveSegura123"
+PASSWORD = "ClaveSegura123!"
 URL = "/api/v1/geocode"
 NOMINATIM_ROWS = [
     {"display_name": "100, Avenida Grecia, Ñuñoa, Santiago, Chile", "lat": "-33.4569", "lon": "-70.6053"},

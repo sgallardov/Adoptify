@@ -11,7 +11,7 @@ from app.models.foundation import Foundation
 from app.models.foundation_member import FoundationMember
 from app.models.user import User
 
-PASSWORD = "ClaveSegura123"
+PASSWORD = "ClaveSegura123!"
 URL = "/api/v1/foundations/me/members"
 
 
