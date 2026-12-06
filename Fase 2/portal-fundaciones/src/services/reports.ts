@@ -3,6 +3,8 @@ import type { LatLng, ReportArea } from './reportArea'
 
 export type Report = {
   id: number; species: string | null; size: string | null; color: string | null
+  weight_kg: number | null; features: string | null; conditions: string[]; behaviors: string[]
+  photo_url: string | null
   description: string; status: 'reported' | 'in_rescue' | 'resolved'
   foundation_name: string | null; seen_at: string | null; taken_at: string | null
   taken_by_foundation_id: number | null
