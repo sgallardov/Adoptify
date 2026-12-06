@@ -19,6 +19,15 @@ String? validateFullName(String? value) {
   return null;
 }
 
+// Celular chileno (+56 9 XXXX XXXX), con o sin +56 y espacios; vacío es válido (sin teléfono)
+final _chileanMobile = RegExp(r'^(\+?56)?9\d{8}$');
+
+String? validatePhone(String? value) {
+  final digits = (value ?? '').replaceAll(RegExp(r'[\s\-().]'), '');
+  if (digits.isEmpty || _chileanMobile.hasMatch(digits)) return null;
+  return 'Ingresa un celular chileno, por ejemplo +56 9 1234 5678.';
+}
+
 String? validateNewPassword(String? value) {
   final password = value ?? '';
   if (password.length < _minPassword) return 'La contraseña debe tener al menos $_minPassword caracteres.';
@@ -28,11 +37,11 @@ String? validateNewPassword(String? value) {
   return null;
 }
 
-// Editar el nombre completo. Al guardar, el Perfil muestra el nombre nuevo.
-Future<void> showEditNameDialog(BuildContext context) async {
-  final saved = await showDialog<bool>(context: context, builder: (_) => const _EditNameDialog());
+// Editar el nombre completo y el teléfono. Al guardar, el Perfil muestra los datos nuevos.
+Future<void> showEditProfileDialog(BuildContext context) async {
+  final saved = await showDialog<bool>(context: context, builder: (_) => const _EditProfileDialog());
   if (saved == true && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Guardamos tu nombre.')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Guardamos tus datos.')));
   }
 }
 
@@ -44,22 +53,24 @@ Future<void> showChangePasswordDialog(BuildContext context) async {
   }
 }
 
-class _EditNameDialog extends StatefulWidget {
-  const _EditNameDialog();
+class _EditProfileDialog extends StatefulWidget {
+  const _EditProfileDialog();
 
   @override
-  State<_EditNameDialog> createState() => _EditNameDialogState();
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
 }
 
-class _EditNameDialogState extends State<_EditNameDialog> {
+class _EditProfileDialogState extends State<_EditProfileDialog> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: AuthScope.of(context).user?.fullName ?? '');
+  late final _phone = TextEditingController(text: AuthScope.of(context).user?.phone ?? '');
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
     _name.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -71,13 +82,13 @@ class _EditNameDialogState extends State<_EditNameDialog> {
       _error = null;
     });
     try {
-      auth.updateUser(await auth.service.updateProfile(_name.text.trim()));
+      auth.updateUser(await auth.service.updateProfile(_name.text.trim(), _phone.text.trim()));
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = errorMessage(error, 'No pudimos guardar tu nombre. Inténtalo nuevamente.');
+        _error = errorMessage(error, 'No pudimos guardar tus datos. Inténtalo nuevamente.');
       });
     }
   }
@@ -85,7 +96,7 @@ class _EditNameDialogState extends State<_EditNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Editar nombre'),
+      title: const Text('Editar perfil'),
       content: Form(
         key: _form,
         child: Column(
@@ -101,6 +112,16 @@ class _EditNameDialogState extends State<_EditNameDialog> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Nombre completo', counterText: ''),
               validator: validateFullName,
+            ),
+            const SizedBox(height: AdoptifySpacing.md),
+            TextFormField(
+              key: const ValueKey('edit-phone'),
+              controller: _phone,
+              enabled: !_saving,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              decoration: const InputDecoration(labelText: 'Teléfono (opcional)', hintText: '+56 9 1234 5678'),
+              validator: validatePhone,
               onFieldSubmitted: (_) => _save(),
             ),
             if (_error != null) _DialogError(message: _error!),
