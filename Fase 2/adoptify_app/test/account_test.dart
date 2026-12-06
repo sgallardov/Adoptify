@@ -91,9 +91,9 @@ void main() {
       final api = FakeApi();
       await openProfile(tester, api);
       await tapVisible(tester, find.text('Cambiar contraseña'));
-      await fill(tester, current: 'Adoptante2026', next: 'NuevaClave2026');
+      await fill(tester, current: 'Adoptante2026', next: 'NuevaClave2026!');
 
-      expect(api.matiasPassword, 'NuevaClave2026');
+      expect(api.matiasPassword, 'NuevaClave2026!');
       expect(find.text('Cambiamos tu contraseña.'), findsOneWidget);
       expect(find.text('Cerrar sesión'), findsOneWidget);
     });
@@ -102,7 +102,7 @@ void main() {
       final api = FakeApi();
       await openProfile(tester, api);
       await tapVisible(tester, find.text('Cambiar contraseña'));
-      await fill(tester, current: 'NoEsLaClave', next: 'NuevaClave2026');
+      await fill(tester, current: 'NoEsLaClave', next: 'NuevaClave2026!');
 
       // El diálogo sigue abierto con el error y la cuenta sigue con sesión
       expect(find.text('La contraseña actual no es correcta.'), findsOneWidget);
@@ -111,16 +111,46 @@ void main() {
       expect(api.matiasPassword, 'Adoptante2026');
     });
 
-    testWidgets('valida el largo y que las dos nuevas coincidan antes de enviar', (tester) async {
+    testWidgets('valida los requisitos y que las dos nuevas coincidan antes de enviar', (tester) async {
       final api = FakeApi();
       await openProfile(tester, api);
       await tapVisible(tester, find.text('Cambiar contraseña'));
       await fill(tester, current: 'Adoptante2026', next: 'corta');
       expect(find.text('La contraseña debe tener al menos 8 caracteres.'), findsOneWidget);
 
-      await fill(tester, current: 'Adoptante2026', next: 'NuevaClave2026', repeat: 'OtraClave2026');
+      await fill(tester, current: 'Adoptante2026', next: 'sinmayuscula1');
+      expect(find.text('La contraseña debe incluir al menos una mayúscula, un símbolo.'), findsOneWidget);
+      expect(api.requests.where((r) => r.url.path == '/auth/change-password'), isEmpty);
+
+      await fill(tester, current: 'Adoptante2026', next: 'NuevaClave2026!', repeat: 'OtraClave2026!');
       expect(find.text('Las contraseñas no coinciden.'), findsOneWidget);
       expect(api.requests.where((r) => r.url.path == '/auth/change-password'), isEmpty);
+    });
+  });
+
+  group('indicador de seguridad', () {
+    testWidgets('marca los requisitos y sube de nivel mientras se escribe la nueva contraseña', (tester) async {
+      final api = FakeApi();
+      await openProfile(tester, api);
+      await tapVisible(tester, find.text('Cambiar contraseña'));
+
+      final newPassword = find.byKey(const ValueKey('new-password'));
+      expect(find.text('Seguridad: escribe una contraseña'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+
+      await tester.enterText(newPassword, 'abc');
+      await tester.pump();
+      expect(find.text('Seguridad: Débil'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget); // solo la minúscula
+
+      await tester.enterText(newPassword, 'Abcdef1!');
+      await tester.pump();
+      expect(find.text('Seguridad: Media'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(5));
+
+      await tester.enterText(newPassword, 'Abcdefghij1!');
+      await tester.pump();
+      expect(find.text('Seguridad: Fuerte'), findsOneWidget);
     });
   });
 

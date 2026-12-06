@@ -13,7 +13,7 @@ from app.models.login_challenge import LoginChallenge
 from app.models.user import User
 from app.services import email, two_factor
 
-PASSWORD = "ClaveSegura123"
+PASSWORD = "ClaveSegura123!"
 
 
 @pytest.fixture(autouse=True)

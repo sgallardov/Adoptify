@@ -30,7 +30,7 @@ NO_LOCATION_AREA = {"lat": -33.4489, "lng": -70.6693, "radius_km": 100}
 async def shared_world(async_client: AsyncClient, db_session: AsyncSession):
     """Una fundación con sede, su cuenta y reportes a distancias conocidas de esa sede."""
     tag = uuid.uuid4().hex[:8]
-    password = "ClaveSegura123"
+    password = "ClaveSegura123!"
     foundation = Foundation(
         name=f"Rescate Compartido {tag}",
         rut=f"{random.randint(30_000_000, 99_999_999)}-7",

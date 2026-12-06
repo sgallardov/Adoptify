@@ -40,7 +40,7 @@ async def register(client: AsyncClient, emails: list[str], rut: str):
     emails.append(email)
     response = await client.post(
         "/api/v1/auth/register",
-        json={"email": email, "rut": rut, "password": "ClaveSegura123", "full_name": "Usuario Rut"},
+        json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Rut"},
     )
     return email, response
 
@@ -84,7 +84,7 @@ async def test_duplicate_rut_written_differently_returns_409(async_client: Async
 async def test_me_returns_the_decrypted_rut_to_its_owner(async_client: AsyncClient, emails):
     rut = unique_rut()
     email, _ = await register(async_client, emails, rut)
-    login = await async_client.post("/api/v1/auth/login", json={"email": email, "password": "ClaveSegura123"})
+    login = await async_client.post("/api/v1/auth/login", json={"email": email, "password": "ClaveSegura123!"})
 
     me = await async_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"})
 

@@ -17,6 +17,29 @@ def normalize_email(value: str) -> str:
     return value.strip().lower()
 
 
+def validate_password_strength(value: str) -> str:
+    """
+    Reglas de la contraseña al crearla o cambiarla (HU-AN): 8 caracteres como mínimo (lo exige el Field),
+    72 bytes como máximo, y al menos una mayúscula, una minúscula, un número y un símbolo.
+    Las cuentas ya creadas con contraseñas más simples siguen entrando: esto no se aplica al iniciar sesión.
+    """
+    if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise ValueError("La contraseña es demasiado larga (máximo 72 bytes; las letras con tilde o ñ cuentan doble)")
+    missing = [
+        label
+        for label, ok in (
+            ("una mayúscula", any(c.isupper() for c in value)),
+            ("una minúscula", any(c.islower() for c in value)),
+            ("un número", any(c.isdigit() for c in value)),
+            ("un símbolo", any(not c.isalnum() and not c.isspace() for c in value)),
+        )
+        if not ok
+    ]
+    if missing:
+        raise ValueError(f"La contraseña debe incluir al menos {', '.join(missing)}")
+    return value
+
+
 NormalizedEmail = Annotated[EmailStr, AfterValidator(normalize_email)]
 NormalizedRut = Annotated[str, AfterValidator(normalize_rut)]
 
@@ -27,15 +50,13 @@ class UserCreate(BaseModel):
     """
     email: NormalizedEmail = Field(..., examples=["adoptante@adoptify.cl"])
     rut: NormalizedRut = Field(..., description="RUT con o sin puntos; se guarda como 12345678-5", examples=["12.345.678-5"])
-    password: str = Field(..., min_length=8, description="Mínimo 8 caracteres y máximo 72 bytes")
+    password: str = Field(..., min_length=8, description="8 caracteres o más (máximo 72 bytes), con mayúscula, minúscula, número y símbolo")
     full_name: str = Field(..., min_length=2, max_length=255)
 
     @field_validator("password")
     @classmethod
-    def validate_password_bytes(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
-            raise ValueError("La contraseña es demasiado larga (máximo 72 bytes; las letras con tilde o ñ cuentan doble)")
-        return value
+    def validate_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
     @field_validator("full_name")
     @classmethod
@@ -83,12 +104,12 @@ class ProfileUpdate(BaseModel):
 class PasswordChange(BaseModel):
     """Cambio de contraseña con sesión iniciada: se pide la actual para confirmar que es la misma persona."""
     current_password: str = Field(..., min_length=1, max_length=200)
-    new_password: str = Field(..., min_length=8, description="Mínimo 8 caracteres y máximo 72 bytes")
+    new_password: str = Field(..., min_length=8, description="8 caracteres o más (máximo 72 bytes), con mayúscula, minúscula, número y símbolo")
 
     @field_validator("new_password")
     @classmethod
-    def validate_password_bytes(cls, value: str) -> str:
-        return UserCreate.validate_password_bytes(value)
+    def validate_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class UserPublic(BaseModel):
