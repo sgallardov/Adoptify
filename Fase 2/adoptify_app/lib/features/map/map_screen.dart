@@ -18,8 +18,8 @@ import 'map_service.dart';
 
 // Las opciones de radio, el radio por defecto y qué hacer sin ubicación son el criterio común con el
 // portal de fundaciones (HU-Z): están en map_service.dart (reportSearchArea).
-// Radio de la tarjeta "avisos cerca tuyo"
-const _alertsRadiusKm = 5;
+// Radio inicial de la tarjeta "avisos cerca tuyo"; el botón "Ampliar radio" del estado vacío lo sube (HU-AM)
+const _alertsDefaultRadiusKm = 5;
 // Espacio que ocupan el buscador (arriba) y el botón de reportar (abajo), para encuadrar los pines entre ellos
 const _fitPadding = EdgeInsets.fromLTRB(48, 150, 72, 120);
 // Zoom al tocar "Usar mi ubicación": se ven las calles alrededor de tu posición
@@ -59,6 +59,7 @@ class _MapScreenState extends State<MapScreen> {
 
   LatLng? _origin;
   int _radiusKm = defaultReportRadiusKm;
+  int _alertsRadiusKm = _alertsDefaultRadiusKm;
   bool _locating = false;
   // Tras "Usar mi ubicación" el mapa queda centrado en ti en vez de encuadrar todos los pines,
   // hasta que cambies el radio o vuelvas a ver todas
@@ -390,6 +391,14 @@ class _MapScreenState extends State<MapScreen> {
     _load();
   }
 
+  // Estado vacío de los avisos cercanos (HU-AM): pasa al siguiente radio de la lista común con el buscador
+  void _expandAlertsRadius() {
+    final next = reportRadiusOptions.where((km) => km > _alertsRadiusKm).firstOrNull;
+    if (next == null) return;
+    setState(() => _alertsRadiusKm = next);
+    _loadAlerts();
+  }
+
   void _changeRadius(int? km) {
     if (km == null || km == _radiusKm) return;
     // Con otro radio se encuadran los resultados para verlos todos
@@ -639,6 +648,7 @@ class _MapScreenState extends State<MapScreen> {
                               child: _AlertsButton(
                                 key: const ValueKey('alerts-button'),
                                 count: _alerts?.length,
+                                radiusKm: _alertsRadiusKm,
                                 open: _alertsOpen,
                                 loading: _detecting || _alertsLoading,
                                 loadingLabel: _detecting ? 'Buscando tu ubicación…' : 'Buscando avisos…',
@@ -657,9 +667,13 @@ class _MapScreenState extends State<MapScreen> {
                             alignment: Alignment.centerRight,
                             child: _AlertsPanel(
                               reports: _alerts!,
+                              radiusKm: _alertsRadiusKm,
                               onOpen: _openReport,
                               onClose: () =>
                                   setState(() => _alertsOpen = false),
+                              onExpandRadius: _alertsRadiusKm < reportRadiusOptions.last
+                                  ? _expandAlertsRadius
+                                  : null,
                             ),
                           ),
                         ],
@@ -971,6 +985,7 @@ class _AlertsButton extends StatelessWidget {
   const _AlertsButton({
     super.key,
     required this.count,
+    required this.radiusKm,
     required this.open,
     required this.loading,
     required this.loadingLabel,
@@ -981,6 +996,7 @@ class _AlertsButton extends StatelessWidget {
   });
 
   final int? count;
+  final int radiusKm;
   final bool open;
   final bool loading;
   // Texto junto al indicador de carga: dice qué se está esperando
@@ -1014,7 +1030,7 @@ class _AlertsButton extends StatelessWidget {
       );
     } else if (hasLocation && count != null) {
       label =
-          '$count ${count == 1 ? 'aviso' : 'avisos'} a menos de $_alertsRadiusKm km';
+          '$count ${count == 1 ? 'aviso' : 'avisos'} a menos de $radiusKm km';
       content = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1081,13 +1097,18 @@ class _AlertsButton extends StatelessWidget {
 class _AlertsPanel extends StatelessWidget {
   const _AlertsPanel({
     required this.reports,
+    required this.radiusKm,
     required this.onOpen,
     required this.onClose,
+    this.onExpandRadius,
   });
 
   final List<DogReport> reports;
+  final int radiusKm;
   final ValueChanged<DogReport> onOpen;
   final VoidCallback onClose;
+  // null cuando ya se llegó al radio máximo: el botón de ampliar no se muestra
+  final VoidCallback? onExpandRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -1114,7 +1135,7 @@ class _AlertsPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Avisos a menos de $_alertsRadiusKm km',
+                    'Avisos a menos de $radiusKm km',
                     style: textTheme.titleSmall,
                   ),
                 ),
@@ -1128,16 +1149,45 @@ class _AlertsPanel extends StatelessWidget {
             ),
           ),
           if (reports.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AdoptifySpacing.lg,
-                0,
-                AdoptifySpacing.lg,
-                AdoptifySpacing.lg,
-              ),
-              child: Text(
-                'No hay mascotas reportadas cerca de ti.',
-                style: textTheme.bodyMedium?.copyWith(color: colors.textMuted),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AdoptifySpacing.lg,
+                  AdoptifySpacing.sm,
+                  AdoptifySpacing.lg,
+                  AdoptifySpacing.lg,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: colors.primarySoft, shape: BoxShape.circle),
+                    child: Icon(Icons.pets_outlined, size: 28, color: colors.primaryDark),
+                  ),
+                  const SizedBox(height: AdoptifySpacing.md),
+                  Text(
+                    'No hay mascotas reportadas cerca de ti',
+                    style: textTheme.titleSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AdoptifySpacing.xs),
+                  Text(
+                    'No encontramos avisos a menos de $radiusKm km de tu ubicación.',
+                    style: textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (onExpandRadius != null) ...[
+                    const SizedBox(height: AdoptifySpacing.sm),
+                    TextButton(
+                      key: const ValueKey('expand-alerts-radius'),
+                      onPressed: onExpandRadius,
+                      child: const Text('Ampliar radio de búsqueda'),
+                    ),
+                  ],
+                  ],
+                ),
               ),
             )
           else
