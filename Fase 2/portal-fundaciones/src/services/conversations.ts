@@ -17,6 +17,8 @@ export type Conversation = {
   user_name: string
   created_at: string
   last_message: LastMessage | null
+  // Mensajes del otro lado que aún no leo (contador +n)
+  unread_count: number
 }
 
 export type Message = {
@@ -45,7 +47,27 @@ export async function fetchConversations(signal: AbortSignal): Promise<Conversat
   return data
 }
 
-// Con afterId solo llegan los mensajes nuevos (para el sondeo)
+// Total de mensajes no leídos de todas mis conversaciones, para el contador del menú
+export async function fetchUnreadTotal(signal?: AbortSignal): Promise<number> {
+  const { data } = await api.get<{ total: number }>('/conversations/unread', { signal })
+  if (typeof data?.total !== 'number') throw new Error('Respuesta de no leídos inválida')
+  return data.total
+}
+
+// Al pedir los mensajes de un chat (o escribir en él) la API lo deja leído; este aviso hace que el
+// contador del menú se actualice al tiro en vez de esperar al siguiente sondeo
+const READ_EVENT = 'adoptify:messages-read'
+
+export function notifyMessagesRead() {
+  window.dispatchEvent(new Event(READ_EVENT))
+}
+
+export function onMessagesRead(listener: () => void): () => void {
+  window.addEventListener(READ_EVENT, listener)
+  return () => window.removeEventListener(READ_EVENT, listener)
+}
+
+// Con afterId solo llegan los mensajes nuevos (para el sondeo). Deja el chat leído hasta el último que llega.
 export async function fetchMessages(conversationId: number, signal: AbortSignal, afterId?: number): Promise<Message[]> {
   const params = afterId === undefined ? undefined : { after_id: afterId }
   const { data } = await api.get<Message[]>(`/conversations/${conversationId}/messages`, { params, signal })

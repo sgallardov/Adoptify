@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,11 +10,13 @@ from app.models.adoption_application import AdoptionApplication
 from app.models.adoption_form import AdoptionFormRequest
 from app.models.animal import Animal
 from app.models.animal_favorite import AnimalFavorite
-from app.models.conversation import Conversation, Message
+from app.models.conversation import Conversation, ConversationRead, Message
 from app.models.foster_application import FosterApplication
 from app.models.foundation import Foundation
 from app.models.user import User
-from app.schemas.conversation import ConversationCreate, ConversationOut, LastMessage, MessageCreate, MessageOut, QuestionInfo
+from app.schemas.conversation import (
+    ConversationCreate, ConversationOut, LastMessage, MessageCreate, MessageOut, QuestionInfo, UnreadOut,
+)
 from app.services.adoption_questionnaire import start_questionnaire
 
 router = APIRouter()
@@ -29,6 +32,57 @@ def _is_foundation_side(user: User, conversation: Conversation) -> bool:
 
 def _is_participant(user: User, conversation: Conversation) -> bool:
     return conversation.user_id == user.id or _is_foundation_side(user, conversation)
+
+
+def _my_conversations(user: User):
+    """Condición de las conversaciones que ve la cuenta, o None si no ve ninguna (admin sin fundación)."""
+    if user.role == "adopter":
+        return Conversation.user_id == user.id
+    if user.foundation_id is not None:
+        return Conversation.foundation_id == user.foundation_id
+    return None
+
+
+async def unread_counts(db: AsyncSession, user: User) -> dict[int, int]:
+    """Mensajes no leídos por conversación: los del otro lado posteriores a la última lectura de la cuenta.
+
+    Para el adoptante cuentan los de la fundación y las preguntas automáticas (sin remitente); para la
+    fundación, solo los del adoptante. Lo que escribe otro socio de la misma fundación no cuenta.
+    """
+    condition = _my_conversations(user)
+    if condition is None:
+        return {}
+    if user.role == "adopter":
+        other_side = or_(Message.sender_user_id.is_(None), Message.sender_user_id != user.id)
+    else:
+        other_side = Message.sender_user_id == Conversation.user_id
+    rows = await db.execute(
+        select(Message.conversation_id, func.count(Message.id))
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .outerjoin(
+            ConversationRead,
+            (ConversationRead.conversation_id == Message.conversation_id) & (ConversationRead.user_id == user.id),
+        )
+        .where(condition, other_side, Message.id > func.coalesce(ConversationRead.last_read_message_id, 0))
+        .group_by(Message.conversation_id)
+    )
+    return {conversation_id: count for conversation_id, count in rows.all()}
+
+
+async def mark_read(db: AsyncSession, conversation_id: int, user_id: int, message_id: int) -> None:
+    """Deja la conversación leída hasta message_id. Nunca retrocede (dos sondeos pueden llegar desordenados).
+
+    No hace commit: va en la misma transacción que la operación que lo llama.
+    """
+    statement = insert(ConversationRead).values(
+        conversation_id=conversation_id, user_id=user_id, last_read_message_id=message_id
+    )
+    await db.execute(statement.on_conflict_do_update(
+        index_elements=[ConversationRead.conversation_id, ConversationRead.user_id],
+        set_={"last_read_message_id": func.greatest(
+            ConversationRead.last_read_message_id, statement.excluded.last_read_message_id
+        )},
+    ))
 
 
 def _question_info(message: Message, form: AdoptionFormRequest | None, index: int | None) -> QuestionInfo | None:
@@ -112,7 +166,7 @@ async def _linked_to_foundation(db: AsyncSession, user_id: int, foundation_id: i
     return bool((await db.execute(select(liked | applied | fosters))).scalar())
 
 
-async def _conversation_out(db: AsyncSession, conversation: Conversation) -> ConversationOut:
+async def _conversation_out(db: AsyncSession, conversation: Conversation, unread_count: int) -> ConversationOut:
     foundation = await db.get(Foundation, conversation.foundation_id)
     user = await db.get(User, conversation.user_id)
     last = (await db.execute(
@@ -128,6 +182,7 @@ async def _conversation_out(db: AsyncSession, conversation: Conversation) -> Con
         last_message=None if last is None else LastMessage(
             body=last.body, created_at=last.created_at, from_foundation=last.sender_user_id != conversation.user_id
         ),
+        unread_count=unread_count,
     )
 
 
@@ -205,29 +260,48 @@ async def open_conversation(
     except SQLAlchemyError as exc:
         await db.rollback()
         raise HTTPException(status_code=503, detail="No se pudo abrir la conversación.") from exc
-    return await _conversation_out(db, conversation)
+    unread = await unread_counts(db, current_user)
+    return await _conversation_out(db, conversation, unread.get(conversation.id, 0))
 
 
 @router.get(
     "",
     response_model=list[ConversationOut],
     summary="Mis conversaciones",
-    description="La fundación ve las de su fundación; el adoptante, las suyas. Primero las con actividad más reciente.",
+    description=(
+        "La fundación ve las de su fundación; el adoptante, las suyas. Primero las con actividad más reciente. "
+        "unread_count son los mensajes del otro lado que la cuenta aún no lee."
+    ),
 )
 async def list_conversations(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if current_user.role == "adopter":
-        condition = Conversation.user_id == current_user.id
-    elif current_user.foundation_id is not None:
-        condition = Conversation.foundation_id == current_user.foundation_id
-    else:
+    condition = _my_conversations(current_user)
+    if condition is None:
         return []
     try:
         conversations = (await db.execute(select(Conversation).where(condition))).scalars().all()
-        items = [await _conversation_out(db, conversation) for conversation in conversations]
+        unread = await unread_counts(db, current_user)
+        items = [await _conversation_out(db, conversation, unread.get(conversation.id, 0)) for conversation in conversations]
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="No se pudieron cargar las conversaciones.") from exc
     items.sort(key=lambda item: item.last_message.created_at if item.last_message else item.created_at, reverse=True)
     return items
+
+
+@router.get(
+    "/unread",
+    response_model=UnreadOut,
+    summary="Total de mensajes no leídos",
+    description=(
+        "Suma de los mensajes no leídos de todas las conversaciones de la cuenta, para el contador +n del menú. "
+        "Una conversación queda leída al pedir sus mensajes, al escribir en ella o al responder el cuestionario."
+    ),
+)
+async def unread_total(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    try:
+        counts = await unread_counts(db, current_user)
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="No se pudieron contar los mensajes nuevos.") from exc
+    return UnreadOut(total=sum(counts.values()))
 
 
 @router.get(
@@ -236,7 +310,8 @@ async def list_conversations(current_user: User = Depends(get_current_user), db:
     summary="Mensajes de una conversación",
     description=(
         f"Solo los dos participantes; cualquier otra cuenta recibe 404. Sin after_id entrega los últimos "
-        f"{MESSAGES_PAGE}; con after_id, solo los posteriores (para el sondeo)."
+        f"{MESSAGES_PAGE}; con after_id, solo los posteriores (para el sondeo). Deja la conversación leída "
+        f"hasta el último mensaje entregado."
     ),
     responses={404: {"description": "No existe o la cuenta no participa"}},
 )
@@ -253,7 +328,12 @@ async def list_messages(
     try:
         messages = list(reversed((await db.execute(query.order_by(Message.id.desc()).limit(MESSAGES_PAGE))).scalars().all()))
         forms, indexes = await question_indexes(db, messages)
+        # Un sondeo sin novedades no escribe nada
+        if messages:
+            await mark_read(db, conversation.id, current_user.id, messages[-1].id)
+            await db.commit()
     except SQLAlchemyError as exc:
+        await db.rollback()
         raise HTTPException(status_code=503, detail="No se pudieron cargar los mensajes.") from exc
     return messages_out(messages, conversation, current_user, forms, indexes)
 
@@ -263,7 +343,7 @@ async def list_messages(
     response_model=MessageOut,
     status_code=status.HTTP_201_CREATED,
     summary="Enviar un mensaje",
-    description="Solo los dos participantes. El texto va de 1 a 1000 caracteres.",
+    description="Solo los dos participantes. El texto va de 1 a 1000 caracteres. Deja la conversación leída.",
     responses={404: {"description": "No existe o la cuenta no participa"}, 422: {"description": "Mensaje vacío o muy largo"}},
 )
 async def send_message(
@@ -276,6 +356,8 @@ async def send_message(
     message = Message(conversation_id=conversation.id, sender_user_id=current_user.id, body=payload.body)
     db.add(message)
     try:
+        await db.flush()
+        await mark_read(db, conversation.id, current_user.id, message.id)
         await db.commit()
         await db.refresh(message)
     except SQLAlchemyError as exc:

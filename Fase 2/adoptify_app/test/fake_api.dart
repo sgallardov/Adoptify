@@ -164,6 +164,22 @@ class FakeApi {
     ],
   };
   var _nextMessageId = 100;
+  // Hasta qué mensaje leyó cada lado (true = la fundación), como conversation_reads del backend.
+  // Matías ya leyó el saludo de la fundación: parte sin mensajes nuevos.
+  final lastRead = <bool, Map<int, int>>{false: {5: 1}, true: {}};
+
+  // Mensajes del otro lado posteriores a la última lectura (contador +n)
+  int unreadCount(int conversationId, {required bool asFoundation}) {
+    final read = lastRead[asFoundation]![conversationId] ?? 0;
+    return (chatMessages[conversationId] ?? const [])
+        .where((m) => (m['id'] as int) > read && m['from_foundation'] != asFoundation)
+        .length;
+  }
+
+  void _markRead(int conversationId, int messageId, {required bool asFoundation}) {
+    final reads = lastRead[asFoundation]!;
+    if ((reads[conversationId] ?? 0) < messageId) reads[conversationId] = messageId;
+  }
 
   // Cuestionario de adopción de la fundación (HU-G3) y los empezados con "Conversar", por id
   final formQuestions = <Map<String, dynamic>>[
@@ -237,11 +253,12 @@ class FakeApi {
     return null;
   }
 
-  Map<String, dynamic> _conversationJson(Map<String, dynamic> conversation) {
+  Map<String, dynamic> _conversationJson(Map<String, dynamic> conversation, {required bool asFoundation}) {
     final messages = chatMessages[conversation['id']] ?? const [];
     final last = messages.isEmpty ? null : messages.last;
     return {
       ...conversation,
+      'unread_count': unreadCount(conversation['id'] as int, asFoundation: asFoundation),
       'last_message': last == null
           ? null
           : {'body': last['body'], 'created_at': last['created_at'], 'from_foundation': last['from_foundation']},
@@ -511,19 +528,27 @@ class FakeApi {
           messages.add({'id': _nextMessageId++, 'from_foundation': true, 'automatic': true,
             'body': questionnaireFinished, 'created_at': '2026-11-15T12:50:00Z'});
         }
+        _markRead(conversationId, messages.last['id'] as int, asFoundation: false);
         return _json(201, [for (final m in messages.sublist(before)) _messageJson(m, asFoundation: false)]);
       }
       if (request.method == 'POST') {
         final message = <String, dynamic>{'id': _nextMessageId++, 'body': (body['body'] as String).trim(),
           'created_at': '2026-11-15T12:20:00Z', 'from_foundation': asFoundation};
         messages.add(message);
+        _markRead(conversationId, message['id'] as int, asFoundation: asFoundation);
         return _json(201, _messageJson(message, asFoundation: asFoundation));
       }
       final after = int.tryParse(request.url.queryParameters['after_id'] ?? '');
-      return _json(200, [
-        for (final m in messages)
-          if (after == null || (m['id'] as int) > after) _messageJson(m, asFoundation: asFoundation),
-      ]);
+      final delivered = [for (final m in messages) if (after == null || (m['id'] as int) > after) m];
+      // Como el backend: entregar los mensajes deja el chat leído hasta el último
+      if (delivered.isNotEmpty) _markRead(conversationId, delivered.last['id'] as int, asFoundation: asFoundation);
+      return _json(200, [for (final m in delivered) _messageJson(m, asFoundation: asFoundation)]);
+    }
+    if (request.url.path == '/conversations/unread') {
+      if (!inChat) return _json(401, {'detail': 'Inicia sesión para continuar.'});
+      final total = conversations.fold<int>(
+          0, (sum, c) => sum + unreadCount(c['id'] as int, asFoundation: asFoundation));
+      return _json(200, {'total': total});
     }
     if (request.url.path == '/conversations') {
       if (!inChat) return _json(200, <Object>[]);
@@ -540,10 +565,10 @@ class FakeApi {
           chatMessages[conversation['id'] as int] = [];
         }
         if (animalId != null) startQuestionnaire(conversation['id'] as int, animalId);
-        return _json(existing.isEmpty ? 201 : 200, _conversationJson(conversation));
+        return _json(existing.isEmpty ? 201 : 200, _conversationJson(conversation, asFoundation: true));
       }
       if (conversationsFail) return _json(503, {'detail': 'No se pudieron cargar las conversaciones.'});
-      return _json(200, [for (final c in conversations) _conversationJson(c)]);
+      return _json(200, [for (final c in conversations) _conversationJson(c, asFoundation: asFoundation)]);
     }
 
     switch (request.url.path) {
