@@ -379,8 +379,8 @@ class FoundationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final animals = foundation.animals;
-    // Colores de fondo pensados para texto blanco: se leen igual en modo claro y oscuro
-    final accent = foundation.id.isEven ? colors.primaryStrong : colors.successStrong;
+    // Todas las tarjetas van en naranja de la marca, pensado para texto blanco: se lee igual en modo claro y oscuro
+    final accent = colors.primaryStrong;
     return Semantics(
       button: true,
       label: 'Ver fundación ${foundation.name}',
