@@ -1,5 +1,6 @@
 import random
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from geoalchemy2.elements import WKTElement
@@ -7,6 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.report import AbandonedDogReport
 from app.models.user import User
 
@@ -167,6 +169,59 @@ class TestNearbyReports:
         response = await async_client.get("/api/v1/reports/nearby", params=params)
 
         assert response.status_code == 422
+
+
+class TestReportTtl:
+    """
+    Caducidad de reportes por antigüedad (HU-AE): REPORT_TTL_DAYS, hoy 3 días.
+    Aplica igual a cualquier estado no resuelto (reported o in_rescue).
+    """
+
+    @pytest.fixture
+    async def aged_reports(self, db_session: AsyncSession):
+        now = datetime.now(timezone.utc)
+
+        def report(description: str, age_days: float, status: str = "reported") -> AbandonedDogReport:
+            return AbandonedDogReport(
+                description=description, status=status,
+                location=WKTElement(f"POINT({ORIGIN['lng']} {ORIGIN['lat'] - 0.001})", srid=4326),
+                created_at=now - timedelta(days=age_days),
+            )
+
+        reports = [
+            report("Test de 1 día", 1),
+            report("Test justo en el límite", settings.REPORT_TTL_DAYS - 0.01),
+            report("Test vencido", settings.REPORT_TTL_DAYS + 0.01),
+            report("Test en rescate vencido", settings.REPORT_TTL_DAYS + 0.01, "in_rescue"),
+        ]
+        db_session.add_all(reports)
+        await db_session.commit()
+        yield reports
+        for item in reports:
+            await db_session.delete(item)
+        await db_session.commit()
+
+    async def test_expired_reports_are_excluded(self, async_client: AsyncClient, aged_reports):
+        response = await async_client.get("/api/v1/reports/nearby", params={**ORIGIN, "radius_km": 10})
+
+        assert response.status_code == 200
+        assert descriptions(response.json()) == ["Test de 1 día", "Test justo en el límite"]
+
+    async def test_resolved_report_is_excluded_regardless_of_age(self, async_client: AsyncClient, db_session: AsyncSession):
+        report = AbandonedDogReport(
+            description="Test resuelto reciente", status="resolved",
+            location=WKTElement(f"POINT({ORIGIN['lng']} {ORIGIN['lat'] - 0.001})", srid=4326),
+            created_at=datetime.now(timezone.utc),
+        )
+        db_session.add(report)
+        await db_session.commit()
+
+        response = await async_client.get("/api/v1/reports/nearby", params={**ORIGIN, "radius_km": 10})
+
+        assert "Test resuelto reciente" not in descriptions(response.json())
+
+        await db_session.delete(report)
+        await db_session.commit()
 
 
 class TestReportOptions:
