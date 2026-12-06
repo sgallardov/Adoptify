@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet'
-import { clinicIcon, OSM_ATTRIBUTION, OSM_TILES, PET_Z_OFFSET, reportIcon, SANTIAGO } from './mapTiles'
+import { MapContainer, Marker, Popup, TileLayer, useMapEvents } from 'react-leaflet'
+import { clinicIcon, OSM_ATTRIBUTION, OSM_TILES, PET_Z_OFFSET, reportIcon, SANTIAGO, VET_MIN_ZOOM } from './mapTiles'
 import type { LatLng } from './mapTiles'
 import { fetchVeterinaries } from '../services/veterinaries'
 import type { Veterinary } from '../services/veterinaries'
@@ -9,9 +9,16 @@ import type { Report } from '../services/reports'
 import Feedback from './Feedback'
 
 const MAX_POPUP_DESCRIPTION = 140
+const INITIAL_ZOOM = 11
 
 function shorten(text: string) {
   return text.length > MAX_POPUP_DESCRIPTION ? `${text.slice(0, MAX_POPUP_DESCRIPTION - 1).trimEnd()}…` : text
+}
+
+// Escucha el zoom del mapa para ocultar las veterinarias al alejar (HU-AH), sin afectar el resto del mapa.
+function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
+  useMapEvents({ zoomend: event => onZoom(event.target.getZoom()) })
+  return null
 }
 
 // Mapa de Reportes cercanos: los mismos reportes que ve una persona en la app con esta ubicación y este
@@ -27,6 +34,8 @@ export default function ReportsMap({ reports, center = SANTIAGO, onShowReport }:
   const [clinicsError, setClinicsError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [selectedClinic, setSelectedClinic] = useState<number | null>(null)
+  const [zoom, setZoom] = useState(INITIAL_ZOOM)
+  const showClinics = zoom >= VET_MIN_ZOOM
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,9 +51,10 @@ export default function ReportsMap({ reports, center = SANTIAGO, onShowReport }:
       Los avisos de mascotas que publican las personas en la app, junto a las veterinarias cercanas (disponibilidad referencial: confirma por teléfono antes de acudir).
     </p>
     {clinicsError && <div className="mt-4"><Feedback kind="error" title="No pudimos cargar las veterinarias." actionLabel="Reintentar" onAction={() => setAttempt(value => value + 1)} compact /></div>}
-    <MapContainer center={center} zoom={11} scrollWheelZoom className="relative z-0 mt-4 h-[42rem] max-h-[70vh] w-full overflow-hidden rounded-2xl border border-base-200">
+    <MapContainer center={center} zoom={INITIAL_ZOOM} scrollWheelZoom className="relative z-0 mt-4 h-[42rem] max-h-[70vh] w-full overflow-hidden rounded-2xl border border-base-200">
       <TileLayer url={OSM_TILES} attribution={OSM_ATTRIBUTION} maxZoom={19} />
-      {clinics?.map(clinic => <Marker key={`clinic-${clinic.id}`} position={[clinic.latitude, clinic.longitude]} icon={clinicIcon(clinic.id === selectedClinic)}
+      <ZoomWatcher onZoom={setZoom} />
+      {showClinics && clinics?.map(clinic => <Marker key={`clinic-${clinic.id}`} position={[clinic.latitude, clinic.longitude]} icon={clinicIcon(clinic.id === selectedClinic)}
         title={clinic.name}
         eventHandlers={{ popupopen: () => setSelectedClinic(clinic.id), popupclose: () => setSelectedClinic(current => current === clinic.id ? null : current) }}>
         <Popup><strong>{clinic.name}</strong><br />{[clinic.address, clinic.commune].filter(Boolean).join(', ') || 'Dirección no informada'}

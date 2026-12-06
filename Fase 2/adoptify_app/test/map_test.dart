@@ -611,6 +611,36 @@ void main() {
     expect(find.byKey(const ValueKey('report-1')), findsOneWidget);
   });
 
+  testWidgets(
+    'HU-AM: sin avisos cerca, el estado vacío ofrece ampliar el radio',
+    (tester) async {
+      final api = FakeApi();
+      api.reports.clear();
+      await openMap(tester, api);
+
+      await tapAndSettle(tester, find.byKey(const ValueKey('alerts-button')));
+      expect(find.byKey(const ValueKey('alerts-panel')), findsOneWidget);
+      expect(find.text('No hay mascotas reportadas cerca de ti'), findsOneWidget);
+      expect(
+        find.text('No encontramos avisos a menos de 5 km de tu ubicación.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.pets_outlined), findsOneWidget);
+
+      final expandButton = find.text('Ampliar radio de búsqueda');
+      await tester.ensureVisible(expandButton);
+      await tapAndSettle(tester, expandButton);
+      expect(
+        find.text('No encontramos avisos a menos de 10 km de tu ubicación.'),
+        findsOneWidget,
+      );
+      final nearby = api.requests.lastWhere(
+        (r) => r.url.path == '/reports/nearby',
+      );
+      expect(nearby.url.queryParameters['radius_km'], '10');
+    },
+  );
+
   testWidgets('si la API falla permite reintentar', (tester) async {
     // Sin permiso de ubicación el mapa encuadra todas las mascotas y reportes (con ubicación se centra en ti)
     LocationService.instance = FakeLocation(error: 'No diste permiso para usar tu ubicación.');
