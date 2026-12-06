@@ -332,6 +332,32 @@ Todas las respuestas de error llegan en español (`core/errors.py`), sin cambiar
   | `fundacion@adoptify.cl` | `20123456-3` | `Fundacion2026` | `foundation` | App y portal |
   | `admin@adoptify.cl` | `11111111-1` | `Admin2026` | `admin` | App y portal |
 
+### Limpiar los datos de prueba
+
+`app/db/cleanup_demo.py` borra **todas** las mascotas, **todos** los reportes del mapa y **todos** los chats, para
+partir la presentación con datos limpios. Lo que cuelga de ellos se va por `ON DELETE CASCADE`, sin referencias
+rotas: favoritos, postulaciones de adopción, cuestionarios, comentarios y "me enteré" de los reportes, mensajes y
+lecturas del chat. También borra del bucket `fotos` las fotos de esas mascotas y reportes, y las huérfanas (sin fila
+que las use y con más de 1 hora, por si alguien está publicando justo ahora). **No** toca usuarios, fundaciones (ni
+sus fotos) ni postulaciones a hogar temporal. Se puede volver a ejecutar: si ya no
+queda nada, no borra nada. Con la BD local no toca el bucket, que es de la compartida.
+
+1. **Respaldar la BD primero.** El `pg_dump` del contenedor `db` es versión 15 y Supabase usa Postgres 17, así que
+   se usa la imagen `postgres:17`. El respaldo tiene datos personales: guardarlo fuera del repo.
+   ```bash
+   DBURL="$(docker compose exec -T backend printenv DATABASE_URL | tr -d '
+')"; DBURL="${DBURL/+asyncpg/}"
+   MSYS_NO_PATHCONV=1 DBURL="$DBURL" docker run --rm -e DBURL -v "C:/Users/<usuario>/Documents/Adoptify-respaldos:/out" postgres:17      sh -c 'pg_dump "$DBURL" --schema=public --no-owner --no-privileges -Fc -f /out/supabase-public-$(date +%Y%m%d-%H%M).dump'
+   ```
+   Para recuperar lo borrado, con la misma imagen: `pg_restore --data-only -t animals -t animal_favorites
+   -t adoption_applications -t conversations -t messages -t conversation_reads -t adoption_form_requests
+   -t abandoned_dog_reports -t report_comments -t report_likes -d "$DBURL"
+   <archivo>.dump`. Las fotos borradas del bucket **no** están en este respaldo: no se recuperan.
+2. **Ver qué borraría** (no borra nada): `docker compose exec backend python -m app.db.cleanup_demo`
+3. **Borrar:** `docker compose exec backend python -m app.db.cleanup_demo --yes`
+
+La BD es compartida: avisar al equipo antes, porque el borrado lo ven todos al tiro.
+
 ---
 
 ## HU-05: Motor de Match
