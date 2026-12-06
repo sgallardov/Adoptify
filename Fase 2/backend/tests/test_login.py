@@ -36,7 +36,7 @@ class TestLoginEmailPassword:
     async def test_register_creates_user_without_exposing_password(self, async_client: AsyncClient, registered_email: str):
         response = await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuaria Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuaria Prueba"},
         )
 
         assert response.status_code == 201
@@ -47,7 +47,7 @@ class TestLoginEmailPassword:
         assert "hashed_password" not in data
 
     async def test_register_duplicate_email_returns_409(self, async_client: AsyncClient, registered_email: str):
-        payload = {"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"}
+        payload = {"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"}
         await async_client.post("/api/v1/auth/register", json=payload)
 
         response = await async_client.post("/api/v1/auth/register", json=payload)
@@ -57,12 +57,12 @@ class TestLoginEmailPassword:
     async def test_login_with_correct_password_returns_token(self, async_client: AsyncClient, registered_email: str):
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         response = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123"},
+            json={"email": registered_email, "password": "ClaveSegura123!"},
         )
 
         assert response.status_code == 200
@@ -73,7 +73,7 @@ class TestLoginEmailPassword:
     async def test_login_with_wrong_password_returns_401(self, async_client: AsyncClient, registered_email: str):
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         response = await async_client.post(
@@ -86,7 +86,7 @@ class TestLoginEmailPassword:
     async def test_login_with_unknown_email_returns_401(self, async_client: AsyncClient):
         response = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": unique_email(), "password": "ClaveSegura123"},
+            json={"email": unique_email(), "password": "ClaveSegura123!"},
         )
 
         assert response.status_code == 401
@@ -99,11 +99,11 @@ class TestLoginEmailPassword:
     async def test_me_with_valid_token_returns_current_user(self, async_client: AsyncClient, registered_email: str):
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
         login = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123"},
+            json={"email": registered_email, "password": "ClaveSegura123!"},
         )
         token = login.json()["access_token"]
 
@@ -124,12 +124,12 @@ class TestLoginAccountTabs:
     async def test_adopter_logs_in_through_user_tab(self, async_client: AsyncClient, registered_email: str):
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         response = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123", "account_type": "user"},
+            json={"email": registered_email, "password": "ClaveSegura123!", "account_type": "user"},
         )
 
         assert response.status_code == 200
@@ -138,12 +138,12 @@ class TestLoginAccountTabs:
     async def test_adopter_cannot_log_in_through_foundation_tab(self, async_client: AsyncClient, registered_email: str):
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         response = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123", "account_type": "foundation"},
+            json={"email": registered_email, "password": "ClaveSegura123!", "account_type": "foundation"},
         )
 
         assert response.status_code == 403
@@ -155,18 +155,18 @@ class TestLoginAccountTabs:
     ):
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Fundación Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Fundación Prueba"},
         )
         await db_session.execute(update(User).where(User.email == registered_email).values(role="foundation"))
         await db_session.commit()
 
         foundation_tab = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123", "account_type": "foundation"},
+            json={"email": registered_email, "password": "ClaveSegura123!", "account_type": "foundation"},
         )
         user_tab = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123", "account_type": "user"},
+            json={"email": registered_email, "password": "ClaveSegura123!", "account_type": "user"},
         )
 
         assert foundation_tab.status_code == 200
@@ -179,9 +179,9 @@ class TestLoginAccountTabs:
         """Login único de la app: sin account_type entra cualquier cuenta y la respuesta trae su rol."""
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Cuenta Prueba"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Cuenta Prueba"},
         )
-        credentials = {"email": registered_email, "password": "ClaveSegura123"}
+        credentials = {"email": registered_email, "password": "ClaveSegura123!"}
 
         as_adopter = await async_client.post("/api/v1/auth/login", json=credentials)
         assert as_adopter.status_code == 200
@@ -202,16 +202,16 @@ class TestLoginInputNormalization:
     async def test_email_is_case_insensitive(self, async_client: AsyncClient, registered_email: str):
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email.upper(), "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email.upper(), "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         login = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123"},
+            json={"email": registered_email, "password": "ClaveSegura123!"},
         )
         duplicate = await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123", "full_name": "Otro Usuario"},
+            json={"email": registered_email, "rut": unique_rut(), "password": "ClaveSegura123!", "full_name": "Otro Usuario"},
         )
 
         assert login.status_code == 200
@@ -238,7 +238,7 @@ class TestUserRut:
 
         response = await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": with_dots, "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": with_dots, "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         assert response.status_code == 201
@@ -247,7 +247,7 @@ class TestUserRut:
     async def test_register_without_rut_returns_422(self, async_client: AsyncClient):
         response = await async_client.post(
             "/api/v1/auth/register",
-            json={"email": unique_email(), "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": unique_email(), "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         assert response.status_code == 422
@@ -256,7 +256,7 @@ class TestUserRut:
     async def test_register_with_invalid_rut_format_returns_422(self, async_client: AsyncClient, bad_rut: str):
         response = await async_client.post(
             "/api/v1/auth/register",
-            json={"email": unique_email(), "rut": bad_rut, "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": unique_email(), "rut": bad_rut, "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
 
         assert response.status_code == 422
@@ -267,13 +267,13 @@ class TestUserRut:
         rut = unique_rut()
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": rut, "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
         other_email = unique_email()
 
         response = await async_client.post(
             "/api/v1/auth/register",
-            json={"email": other_email, "rut": rut, "password": "ClaveSegura123", "full_name": "Otro Usuario"},
+            json={"email": other_email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Otro Usuario"},
         )
 
         assert response.status_code == 409
@@ -285,11 +285,11 @@ class TestUserRut:
         rut = unique_rut()
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": registered_email, "rut": rut, "password": "ClaveSegura123", "full_name": "Usuario Prueba"},
+            json={"email": registered_email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Prueba"},
         )
         login = await async_client.post(
             "/api/v1/auth/login",
-            json={"email": registered_email, "password": "ClaveSegura123"},
+            json={"email": registered_email, "password": "ClaveSegura123!"},
         )
 
         response = await async_client.get(

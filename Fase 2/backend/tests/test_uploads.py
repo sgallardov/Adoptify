@@ -21,9 +21,9 @@ async def auth_headers(async_client: AsyncClient, db_session: AsyncSession):
     rut = f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
     await async_client.post(
         "/api/v1/auth/register",
-        json={"email": email, "rut": rut, "password": "ClaveSegura123", "full_name": "Usuario Subida"},
+        json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Subida"},
     )
-    login = await async_client.post("/api/v1/auth/login", json={"email": email, "password": "ClaveSegura123"})
+    login = await async_client.post("/api/v1/auth/login", json={"email": email, "password": "ClaveSegura123!"})
     yield {"Authorization": f"Bearer {login.json()['access_token']}"}
     await db_session.execute(delete(User).where(User.email == email))
     await db_session.commit()

@@ -16,7 +16,7 @@ from app.models.user import User
 @pytest.fixture
 async def report_world(async_client: AsyncClient, db_session: AsyncSession):
     tag = uuid.uuid4().hex[:8]
-    password = "ClaveSegura123"
+    password = "ClaveSegura123!"
     foundations = [
         Foundation(name=f"Rescate {name}", rut=f"{random.randint(30_000_000, 99_999_999)}-{index}", email=f"{name}_{tag}@test.cl")
         for index, name in enumerate(("A", "B"), start=1)

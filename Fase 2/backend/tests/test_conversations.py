@@ -15,7 +15,7 @@ from app.models.foster_application import FosterApplication
 from app.models.foundation import Foundation
 from app.models.user import User
 
-PASSWORD = "ClaveSegura123"
+PASSWORD = "ClaveSegura123!"
 URL = "/api/v1/conversations"
 
 
