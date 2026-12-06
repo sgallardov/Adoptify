@@ -21,9 +21,9 @@ async def make_user(async_client: AsyncClient, db_session: AsyncSession):
         rut = f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
         await async_client.post(
             "/api/v1/auth/register",
-            json={"email": email, "rut": rut, "password": "ClaveSegura123", "full_name": "Vecino Prueba"},
+            json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Vecino Prueba"},
         )
-        login = await async_client.post("/api/v1/auth/login", json={"email": email, "password": "ClaveSegura123"})
+        login = await async_client.post("/api/v1/auth/login", json={"email": email, "password": "ClaveSegura123!"})
         emails.append(email)
         return {"Authorization": f"Bearer {login.json()['access_token']}"}
 

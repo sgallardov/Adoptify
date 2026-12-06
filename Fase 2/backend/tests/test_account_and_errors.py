@@ -11,8 +11,8 @@ from app.core.security import hash_password
 from app.models.foundation import Foundation
 from app.models.user import User
 
-PASSWORD = "ClaveSegura123"
-NEW_PASSWORD = "OtraClaveSegura456"
+PASSWORD = "ClaveSegura123!"
+NEW_PASSWORD = "OtraClaveSegura456!"
 
 
 def unique_rut() -> str:
@@ -151,6 +151,12 @@ async def test_new_password_must_be_different_and_long_enough(async_client, acco
     # El 422 no repite lo que se envió (podría ser una contraseña)
     assert "input" not in short.json()["detail"][0]
     assert "corta" not in short.text
+
+    weak = await async_client.post(
+        "/api/v1/auth/change-password", json={"current_password": PASSWORD, "new_password": "sinsimbolo123"}, headers=headers,
+    )
+    assert weak.status_code == 422
+    assert weak.json()["detail"][0]["msg"] == "La contraseña debe incluir al menos una mayúscula, un símbolo"
 
 
 # ---------- Errores en español ----------

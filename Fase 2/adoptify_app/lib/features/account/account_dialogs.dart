@@ -1,16 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../core/api_client.dart';
 import '../auth/auth_controller.dart';
+import '../auth/password_strength.dart';
 
-// Mismas reglas que el registro y la API: nombre de 2 a 255 caracteres; contraseña de 8 caracteres y máx. 72 bytes
+// Mismas reglas que el registro y la API: nombre de 2 a 255 caracteres (las de la contraseña, en password_strength.dart)
 const _minName = 2;
 const _maxName = 255;
-const _minPassword = 8;
-const _maxPasswordBytes = 72;
 
 String? validateFullName(String? value) {
   final clean = (value ?? '').trim();
@@ -26,15 +23,6 @@ String? validatePhone(String? value) {
   final digits = (value ?? '').replaceAll(RegExp(r'[\s\-().]'), '');
   if (digits.isEmpty || _chileanMobile.hasMatch(digits)) return null;
   return 'Ingresa un celular chileno, por ejemplo +56 9 1234 5678.';
-}
-
-String? validateNewPassword(String? value) {
-  final password = value ?? '';
-  if (password.length < _minPassword) return 'La contraseña debe tener al menos $_minPassword caracteres.';
-  if (utf8.encode(password).length > _maxPasswordBytes) {
-    return 'La contraseña es demasiado larga (las letras con tilde o ñ cuentan doble).';
-  }
-  return null;
 }
 
 // Editar el nombre completo y el teléfono. Al guardar, el Perfil muestra los datos nuevos.
@@ -220,6 +208,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 decoration: _decoration('Nueva contraseña'),
                 validator: validateNewPassword,
               ),
+              PasswordStrengthMeter(controller: _new),
               const SizedBox(height: AdoptifySpacing.md),
               TextFormField(
                 key: const ValueKey('repeat-password'),

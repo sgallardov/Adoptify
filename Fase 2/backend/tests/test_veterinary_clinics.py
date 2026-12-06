@@ -77,11 +77,11 @@ async def admin_headers(async_client: AsyncClient, db_session: AsyncSession):
     tag = uuid.uuid4().hex[:8]
     admin = User(
         email=f"vet_admin_{tag}@adoptify.cl", rut=f"99{int(tag[:6], 16) % 1_000_000:06d}-K",
-        hashed_password=hash_password("ClaveSegura123"), full_name="Admin veterinarias", role="admin", preferences={},
+        hashed_password=hash_password("ClaveSegura123!"), full_name="Admin veterinarias", role="admin", preferences={},
     )
     db_session.add(admin)
     await db_session.commit()
-    login = await async_client.post("/api/v1/auth/login", json={"email": admin.email, "password": "ClaveSegura123", "account_type": "foundation"})
+    login = await async_client.post("/api/v1/auth/login", json={"email": admin.email, "password": "ClaveSegura123!", "account_type": "foundation"})
     yield {"Authorization": f"Bearer {login.json()['access_token']}"}
     await db_session.execute(delete(User).where(User.id == admin.id))
     await db_session.commit()
