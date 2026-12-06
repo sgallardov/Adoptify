@@ -16,6 +16,7 @@ from app.schemas.adoption_application import (
     FoundationApplicationResponse,
     MyApplicationResponse,
 )
+from app.services.conversation_status import set_closed
 
 router = APIRouter()
 
@@ -85,6 +86,8 @@ async def create_application(
     else:
         raise HTTPException(status_code=409, detail="Ya enviaste una postulación para este animal.")
     try:
+        # Una postulación nueva es un caso nuevo: si su chat con la fundación estaba cerrado, se reabre (HU-AJ)
+        await set_closed(db, animal.foundation_id, current_user.id, closed=False)
         await db.commit()
         await db.refresh(application)
     except IntegrityError as exc:
@@ -167,6 +170,11 @@ async def update_application_status(
     if payload.status == "approved" and animal.status == "available":
         animal.status = "in_process"
     try:
+        # HU-AJ: rechazar cierra el chat con esa persona; invitar a conversar o aprobar lo reabre
+        if payload.status == "rejected":
+            await set_closed(db, application.foundation_id, adopter.id, closed=True)
+        elif payload.status in {"invited_to_chat", "approved"}:
+            await set_closed(db, application.foundation_id, adopter.id, closed=False)
         await db.commit()
         await db.refresh(application)
     except SQLAlchemyError as exc:

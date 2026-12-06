@@ -18,6 +18,7 @@ from app.schemas.conversation import (
     ConversationCreate, ConversationOut, LastMessage, MessageCreate, MessageOut, QuestionInfo, UnreadOut,
 )
 from app.services.adoption_questionnaire import start_questionnaire
+from app.services.conversation_status import CLOSED_DETAIL
 
 router = APIRouter()
 
@@ -183,6 +184,7 @@ async def _conversation_out(db: AsyncSession, conversation: Conversation, unread
             body=last.body, created_at=last.created_at, from_foundation=last.sender_user_id != conversation.user_id
         ),
         unread_count=unread_count,
+        closed=conversation.closed_at is not None,
     )
 
 
@@ -206,7 +208,8 @@ async def _own_conversation(db: AsyncSession, conversation_id: int, current_user
         "Solo fundaciones. La persona debe haber dado like a un animal de la fundación, postulado a uno de ellos "
         "o postulado como hogar temporal. Si la conversación ya existe se devuelve la misma con 200. "
         "Con animal_id (botón Conversar de los interesados de esa mascota) empieza en el chat el cuestionario "
-        "de adopción de la fundación, una sola vez por persona y mascota (HU-G3)."
+        "de adopción de la fundación, una sola vez por persona y mascota (HU-G3). Si el chat estaba "
+        "cerrado (postulación rechazada), lo vuelve a abrir (HU-AJ)."
     ),
     responses={
         200: {"description": "La conversación ya existía"},
@@ -246,6 +249,8 @@ async def open_conversation(
             conversation = Conversation(foundation_id=foundation_id, user_id=target.id)
             db.add(conversation)
             await db.flush()
+        # "Conversar" es un caso nuevo: el chat cerrado por un rechazo se vuelve a abrir
+        conversation.closed_at = None
         if animal is not None:
             await start_questionnaire(db, conversation, animal, first_name=target.full_name.split()[0])
         await db.commit()
@@ -343,8 +348,15 @@ async def list_messages(
     response_model=MessageOut,
     status_code=status.HTTP_201_CREATED,
     summary="Enviar un mensaje",
-    description="Solo los dos participantes. El texto va de 1 a 1000 caracteres. Deja la conversación leída.",
-    responses={404: {"description": "No existe o la cuenta no participa"}, 422: {"description": "Mensaje vacío o muy largo"}},
+    description=(
+        "Solo los dos participantes. El texto va de 1 a 1000 caracteres. Deja la conversación leída. "
+        "Un chat cerrado (postulación rechazada) no acepta mensajes: 409."
+    ),
+    responses={
+        404: {"description": "No existe o la cuenta no participa"},
+        409: {"description": "La conversación está cerrada"},
+        422: {"description": "Mensaje vacío o muy largo"},
+    },
 )
 async def send_message(
     conversation_id: int,
@@ -353,6 +365,8 @@ async def send_message(
     db: AsyncSession = Depends(get_db),
 ):
     conversation = await _own_conversation(db, conversation_id, current_user)
+    if conversation.closed_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CLOSED_DETAIL)
     message = Message(conversation_id=conversation.id, sender_user_id=current_user.id, body=payload.body)
     db.add(message)
     try:

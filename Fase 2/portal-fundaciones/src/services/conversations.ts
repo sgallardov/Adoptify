@@ -19,6 +19,8 @@ export type Conversation = {
   last_message: LastMessage | null
   // Mensajes del otro lado que aún no leo (contador +n)
   unread_count: number
+  // HU-AJ: cerrada al rechazar la postulación; se lee el historial pero no se puede escribir (la API responde 409)
+  closed: boolean
 }
 
 export type Message = {

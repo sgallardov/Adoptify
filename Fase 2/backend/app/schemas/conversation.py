@@ -35,6 +35,8 @@ class ConversationOut(BaseModel):
     last_message: LastMessage | None
     # Mensajes del otro lado que la cuenta aún no lee (contador +n)
     unread_count: int = 0
+    # HU-AJ: cerrado al rechazar una postulación; se ve el historial pero no se puede escribir
+    closed: bool = False
 
 
 class UnreadOut(BaseModel):
