@@ -27,6 +27,7 @@ class Conversation {
     required this.userName,
     required this.createdAt,
     this.lastMessage,
+    this.unreadCount = 0,
   });
 
   final int id;
@@ -34,6 +35,8 @@ class Conversation {
   final String userName;
   final DateTime createdAt;
   final LastMessage? lastMessage;
+  // Mensajes del otro lado que aún no leo (contador +n)
+  final int unreadCount;
 
   DateTime get lastActivity => lastMessage?.createdAt ?? createdAt;
 
@@ -45,6 +48,7 @@ class Conversation {
     lastMessage: json['last_message'] == null
         ? null
         : LastMessage.fromJson(json['last_message'] as Map<String, dynamic>),
+    unreadCount: json['unread_count'] as int? ?? 0,
   );
 }
 
@@ -130,7 +134,14 @@ class MessagesService {
     return [for (final item in data) Conversation.fromJson(item as Map<String, dynamic>)];
   }
 
-  // Con afterId solo llegan los mensajes nuevos (para el sondeo)
+  // Total de mensajes no leídos de todas mis conversaciones, para el contador de la barra
+  Future<int> fetchUnreadTotal() async {
+    final data = await _api.get('/conversations/unread') as Map<String, dynamic>;
+    return data['total'] as int;
+  }
+
+  // Con afterId solo llegan los mensajes nuevos (para el sondeo). La API deja el chat leído hasta el
+  // último que entrega; escribir o responder el cuestionario también lo deja leído.
   Future<List<ChatMessage>> fetchMessages(int conversationId, {int? afterId}) async {
     final data = await _api.get(
       '/conversations/$conversationId/messages',

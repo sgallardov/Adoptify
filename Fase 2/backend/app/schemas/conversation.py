@@ -33,6 +33,14 @@ class ConversationOut(BaseModel):
     user_name: str
     created_at: datetime
     last_message: LastMessage | None
+    # Mensajes del otro lado que la cuenta aún no lee (contador +n)
+    unread_count: int = 0
+
+
+class UnreadOut(BaseModel):
+    """Total de mensajes no leídos de la cuenta, para el contador del menú."""
+
+    total: int
 
 
 class MessageCreate(BaseModel):

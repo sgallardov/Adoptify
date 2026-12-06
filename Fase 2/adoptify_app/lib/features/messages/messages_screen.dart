@@ -7,8 +7,10 @@ import '../../app/theme.dart';
 import '../../core/api_client.dart';
 import '../../shared/widgets/coming_soon.dart';
 import '../../shared/widgets/content_width.dart';
+import '../../shared/widgets/unread_badge.dart';
 import '../auth/auth_controller.dart';
 import 'messages_service.dart';
+import 'unread_messages.dart';
 
 // Pestaña "Mensajes" del adoptante (HU-G2): conversaciones que le abrieron las fundaciones.
 // La fundación la ve como su pestaña "Chat", con sus interesados y postulados.
@@ -79,24 +81,39 @@ class _MessagesScreenState extends State<MessagesScreen> {
         _items = items;
         _error = null;
       });
+      _syncUnread(items);
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error, 'No pudimos cargar tus mensajes.'));
     }
   }
 
-  // Otra pestaña a la vista: no se consulta. Un fallo del sondeo no borra lo que ya se ve.
+  // Otra pestaña a la vista: no se consulta.
   Future<void> _poll() async {
-    if (!mounted || !TickerMode.valuesOf(context).enabled || _items == null) return;
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    await _refresh();
+  }
+
+  // Un fallo no borra lo que ya se ve
+  Future<void> _refresh() async {
+    if (!mounted || _items == null) return;
     try {
       final items = await _service.fetchConversations();
-      if (mounted) setState(() => _items = items);
+      if (!mounted) return;
+      setState(() => _items = items);
+      _syncUnread(items);
     } catch (_) {}
+  }
+
+  // La lista trae el contador de cada chat: el total de la barra se corrige sin esperar su propio sondeo
+  void _syncUnread(List<Conversation> items) {
+    UnreadScope.maybeOf(context)?.value = items.fold(0, (total, item) => total + item.unreadCount);
   }
 
   Future<void> _open(Conversation conversation) async {
     await context.push('${_isFoundation ? '/fundacion' : ''}/mensajes/${conversation.id}', extra: conversation);
-    // Al volver, la lista muestra al tiro lo que se respondió
-    if (mounted) _poll();
+    // Al volver, la lista muestra al tiro lo que se respondió y el chat ya sin contador. Sin pasar por
+    // _poll: al cerrar el chat la lista todavía figura tapada (TickerMode apagado) y no consultaría.
+    if (mounted) _refresh();
   }
 
   @override
@@ -161,6 +178,7 @@ class _ConversationTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final last = conversation.lastMessage;
     final preview = last == null ? 'Sin mensajes todavía' : '${last.fromFoundation == isFoundation ? 'Tú: ' : ''}${last.body}';
+    final unread = conversation.unreadCount > 0;
     return Material(
       color: colors.surface,
       borderRadius: BorderRadius.circular(AdoptifyRadius.lg),
@@ -185,12 +203,28 @@ class _ConversationTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(isFoundation ? conversation.userName : conversation.foundationName, style: textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(preview, style: textTheme.bodySmall?.copyWith(color: colors.textMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      preview,
+                      style: unread
+                          ? textTheme.bodySmall?.copyWith(color: colors.text, fontWeight: FontWeight.w600)
+                          : textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: AdoptifySpacing.sm),
-              Text(shortTime(conversation.lastActivity), style: textTheme.labelSmall?.copyWith(color: colors.textMuted)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(shortTime(conversation.lastActivity), style: textTheme.labelSmall?.copyWith(color: colors.textMuted)),
+                  if (unread) ...[
+                    const SizedBox(height: AdoptifySpacing.xs),
+                    UnreadBadge(count: conversation.unreadCount),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
