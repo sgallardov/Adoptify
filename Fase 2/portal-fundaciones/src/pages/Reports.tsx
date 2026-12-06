@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { fetchMyFoundation, fetchReports, reportStatusLabels, resolveReport, takeReport, untakeReport } from '../services/reports'
 import { DEFAULT_REPORT_RADIUS_KM, NO_LOCATION_RADIUS_KM, REPORT_RADIUS_OPTIONS, reportSearchArea } from '../services/reportArea'
+import { REPORT_FILTER_DEFAULTS, filterReports } from '../services/reportFilters'
+import type { ReportFilters } from '../services/reportFilters'
 import type { MyFoundation, Report } from '../services/reports'
 import { errorMessage } from '../services/api'
 import Feedback from '../components/Feedback'
 import PageHeading from '../components/PageHeading'
 import ReportDetailModal from '../components/ReportDetailModal'
+import ReportFiltersBar from '../components/ReportFiltersBar'
 import ReportsMap from '../components/ReportsMap'
 
 export default function Reports() {
@@ -14,6 +17,7 @@ export default function Reports() {
   const [busy, setBusy] = useState<number | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [radiusKm, setRadiusKm] = useState(DEFAULT_REPORT_RADIUS_KM)
+  const [filters, setFilters] = useState<ReportFilters>(REPORT_FILTER_DEFAULTS)
   // undefined mientras se consulta la fundación de la sesión: hasta saber dónde está su sede no se piden reportes
   const [foundation, setFoundation] = useState<MyFoundation | null | undefined>(undefined)
   // Reporte elegido en el mapa: se abre su detalle en un modal (HU-AI)
@@ -53,6 +57,7 @@ export default function Reports() {
     finally { setBusy(null) }
   }
   const detail = detailId !== null ? reports?.find(item => item.id === detailId) ?? null : null
+  const filteredReports = reports ? filterReports(reports, filters) : null
   return <>
     <PageHeading eyebrow="Respuesta coordinada" title="Reportes cercanos" description="Toma un caso para coordinar su rescate; si te equivocaste, puedes deshacer la toma. Los casos de otra fundación no se pueden tomar." />
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-base-200 bg-surface p-5">
@@ -76,11 +81,13 @@ export default function Reports() {
         </select>
       </div>}
     </div>
-    {foundation !== undefined && <ReportsMap center={origin ?? undefined} reports={reports} onShowReport={setDetailId} />}
+    {reports !== null && <ReportFiltersBar filters={filters} onChange={setFilters} />}
+    {foundation !== undefined && <ReportsMap center={origin ?? undefined} reports={filteredReports} onShowReport={setDetailId} />}
     {error && <div className="mb-5"><Feedback kind="error" title={error} actionLabel="Reintentar" onAction={() => setAttempt(value => value + 1)} /></div>}
     {reports === null && !error && <Feedback kind="loading" title="Cargando reportes…" />}
     {reports?.length === 0 && <Feedback kind="empty" title="No hay reportes cercanos" description={origin ? `No hay avisos sin resolver a menos de ${radiusKm} km de tu fundación. Prueba con un radio mayor.` : 'Los nuevos avisos aparecerán aquí.'} />}
-    <div className="grid gap-4 lg:grid-cols-2">{reports?.map(report => <article key={report.id} className="rounded-2xl border border-base-200 bg-surface p-5">
+    {reports !== null && reports.length > 0 && filteredReports?.length === 0 && <Feedback kind="empty" title="Ningún reporte coincide con los filtros" description="Prueba con otro estado, especie o antigüedad, o limpia los filtros." />}
+    <div className="grid gap-4 lg:grid-cols-2">{filteredReports?.map(report => <article key={report.id} className="rounded-2xl border border-base-200 bg-surface p-5">
       <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold capitalize">{report.species ?? 'Mascota'} · {report.size ?? 'Tamaño no informado'}</h2><p className="mt-1 text-sm text-base-500">{reportStatusLabels[report.status]}</p></div><span className="rounded-full bg-danger-50 px-3 py-1 text-xs font-semibold text-danger-700">#{report.id}</span></div>
       <p className="mt-4 text-sm leading-6 text-base-700">{report.description}</p>
       {report.foundation_name && <p className="mt-3 text-sm font-medium text-success-800">Caso tomado por {report.foundation_name}</p>}
