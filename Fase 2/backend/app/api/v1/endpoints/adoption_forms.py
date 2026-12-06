@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth import get_current_user
-from app.api.v1.endpoints.conversations import _is_foundation_side, _own_conversation, messages_out, question_indexes
+from app.api.v1.endpoints.conversations import _is_foundation_side, _own_conversation, mark_read, messages_out, question_indexes
 from app.db.database import get_db
 from app.models.adoption_form import AdoptionFormQuestion, AdoptionFormRequest
 from app.models.animal import Animal
@@ -150,6 +150,9 @@ async def answer_question(
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ya respondiste todas las preguntas.")
         messages = record_answer(form, payload.answer, current_user.id)
         db.add_all(messages)
+        await db.flush()
+        # La siguiente pregunta (o el cierre) llega en esta respuesta: ya la vio, no cuenta como nueva
+        await mark_read(db, conversation.id, current_user.id, max(message.id for message in messages))
         await db.commit()
         for message in messages:
             await db.refresh(message)

@@ -41,3 +41,18 @@ class Message(Base):
         Integer, ForeignKey("adoption_form_requests.id", ondelete="CASCADE"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ConversationRead(Base):
+    """Hasta qué mensaje leyó cada participante una conversación: da el contador +n de no leídos.
+
+    Es por cuenta, no por fundación: cada socio de la fundación lleva su propio contador.
+    """
+
+    __tablename__ = "conversation_reads"
+
+    conversation_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    last_read_message_id: Mapped[int] = mapped_column(Integer, nullable=False)
