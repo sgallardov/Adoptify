@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:adoptify_app/app/app.dart';
+import 'package:adoptify_app/app/theme.dart';
 import 'package:adoptify_app/core/location_service.dart';
 import 'package:adoptify_app/features/foundations/foundations_screen.dart';
 import 'package:adoptify_app/shared/widgets/content_width.dart';
@@ -137,6 +138,27 @@ void main() {
     expect(api.requests.where((r) => r.url.path == '/foundations' && r.url.hasQuery), isEmpty);
     expect(find.text('Conoce su labor y a sus animales disponibles.'), findsOneWidget);
     expect(find.textContaining(' km'), findsNothing);
+  });
+
+  testWidgets('todas las tarjetas de fundación usan el naranjo del tema (HU-AP)', (tester) async {
+    phoneSize(tester);
+    await openFoundations(tester, FakeApi());
+
+    final cards = find.byType(FoundationCard);
+    expect(cards, findsWidgets);
+    const colors = AdoptifyColors.light;
+    for (final cardFinder in tester.widgetList(cards)) {
+      final cardInstance = find.byWidget(cardFinder);
+      final containers = tester.widgetList<Container>(
+        find.descendant(of: cardInstance, matching: find.byType(Container)),
+      );
+      final backgroundColors = [
+        for (final container in containers)
+          if (container.decoration is BoxDecoration) (container.decoration as BoxDecoration).color,
+      ].whereType<Color>();
+      expect(backgroundColors, contains(colors.primaryStrong));
+      expect(backgroundColors, isNot(contains(colors.successStrong)));
+    }
   });
 
   testWidgets('si la API falla permite reintentar', (tester) async {
