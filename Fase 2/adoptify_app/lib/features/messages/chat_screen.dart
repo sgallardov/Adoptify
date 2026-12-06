@@ -12,6 +12,8 @@ import 'messages_service.dart';
 // Pide solo los mensajes nuevos cada 10 s, así lo que escribe el otro lado aparece sin recargar.
 // Cuestionario de adopción (HU-G3): si la fundación apretó "Conversar", el chat le hace sus preguntas
 // al adoptante una a una; se responden aquí mismo con botones (sí/no, alternativas) o escribiendo.
+// Chat cerrado (HU-AJ): si la fundación rechazó la postulación, se ve el historial con el aviso
+// "Conversación cerrada" en lugar del campo para escribir.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.conversation});
 
@@ -28,6 +30,8 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _error;
   bool _sending = false;
   bool _started = false;
+  // Empieza como la trae la lista; pasa a cerrado si la API rechaza un mensaje con 409
+  late bool _closed = widget.conversation.closed;
   Timer? _timer;
 
   MessagesService get _service => MessagesService(AuthScope.of(context).api);
@@ -105,6 +109,8 @@ class _ChatScreenState extends State<ChatScreen> {
       _toBottom();
     } catch (error) {
       if (!mounted) return;
+      // 409: el chat se cerró mientras estaba abierto (la fundación rechazó la postulación)
+      if (error is ApiException && error.statusCode == 409) setState(() => _closed = true);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage(error, fallback))));
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -122,8 +128,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final isFoundation = AuthScope.of(context).user?.isFoundation ?? false;
     final title = isFoundation ? widget.conversation.userName : widget.conversation.foundationName;
     final messages = _messages;
-    // Solo el adoptante responde; la fundación ve las preguntas y respuestas como mensajes
-    final pending = isFoundation || messages == null ? null : pendingQuestion(messages)?.question;
+    // Solo el adoptante responde; la fundación ve las preguntas y respuestas como mensajes.
+    // En un chat cerrado no hay nada que responder.
+    final pending = isFoundation || messages == null || _closed ? null : pendingQuestion(messages)?.question;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: SafeArea(
@@ -165,7 +172,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                 itemBuilder: (context, index) => _Bubble(message: messages[index]),
                               ),
               ),
-              if (pending != null && pending.kind != 'text')
+              if (_closed)
+                const _ClosedNotice()
+              else if (pending != null && pending.kind != 'text')
                 _AnswerOptions(question: pending, sending: _sending, onAnswer: (value) => _answer(pending, value))
               else
                 _Composer(
@@ -179,6 +188,50 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// Reemplaza al campo de texto en un chat cerrado: el historial se sigue viendo arriba
+class _ClosedNotice extends StatelessWidget {
+  const _ClosedNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AdoptifySpacing.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_outline, color: colors.textMuted),
+            const SizedBox(width: AdoptifySpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Conversación cerrada', style: textTheme.titleSmall),
+                  const SizedBox(height: AdoptifySpacing.xs),
+                  Text(
+                    'La postulación fue rechazada. Puedes leer el historial, pero ya no se pueden enviar mensajes. '
+                    'Si hay un caso nuevo, la conversación se abrirá otra vez.',
+                    style: textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

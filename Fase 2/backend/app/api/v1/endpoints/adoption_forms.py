@@ -23,6 +23,7 @@ from app.models.user import User
 from app.schemas.adoption_form import AdoptionForm, AdoptionFormOut, AnswerIn, DecisionIn, QuestionnaireOut
 from app.schemas.conversation import MessageOut
 from app.services.adoption_questionnaire import flagged_list, foundation_questions, questions_of, record_answer
+from app.services.conversation_status import CLOSED_DETAIL
 
 router = APIRouter()
 
@@ -123,7 +124,7 @@ async def reset_adoption_form(current_user: User = Depends(get_current_user), db
     responses={
         403: {"description": "Quien responde no es el adoptante de la conversación"},
         404: {"description": "La conversación o el cuestionario no existen"},
-        409: {"description": "El cuestionario ya se respondió completo"},
+        409: {"description": "El cuestionario ya se respondió completo o la conversación está cerrada"},
         422: {"description": "La respuesta no corresponde a la pregunta"},
     },
 )
@@ -137,6 +138,8 @@ async def answer_question(
     conversation = await _own_conversation(db, conversation_id, current_user)
     if conversation.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo quien postula puede responder el cuestionario.")
+    if conversation.closed_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CLOSED_DETAIL)
     try:
         # FOR UPDATE: dos toques seguidos no pueden responder dos veces la misma pregunta
         form = (await db.execute(
@@ -218,7 +221,8 @@ async def get_questionnaire(request_id: int, current_user: User = Depends(get_cu
     summary="Aceptar o rechazar una postulación",
     description=(
         "Solo la fundación de la mascota y cuando la persona respondió todo. Envía el mensaje por el chat "
-        "y deja la decisión registrada; no se puede cambiar después."
+        "y deja la decisión registrada; no se puede cambiar después. Rechazar cierra el chat (queda en solo "
+        "lectura, HU-AJ); aceptar lo reabre si estaba cerrado."
     ),
     responses={
         403: {"description": "La cuenta no es de fundación"},
@@ -241,6 +245,8 @@ async def decide_questionnaire(
         form.decision = payload.decision
         form.decided_at = datetime.now(timezone.utc)
         db.add(Message(conversation_id=conversation.id, sender_user_id=current_user.id, body=payload.message, kind="text"))
+        # El mensaje de la decisión queda como el último del chat; si es un rechazo, el chat se cierra
+        conversation.closed_at = datetime.now(timezone.utc) if payload.decision == "rejected" else None
         await db.commit()
         await db.refresh(form)
     except HTTPException:

@@ -28,6 +28,7 @@ class Conversation {
     required this.createdAt,
     this.lastMessage,
     this.unreadCount = 0,
+    this.closed = false,
   });
 
   final int id;
@@ -37,6 +38,8 @@ class Conversation {
   final LastMessage? lastMessage;
   // Mensajes del otro lado que aún no leo (contador +n)
   final int unreadCount;
+  // HU-AJ: cerrada al rechazar la postulación; se lee el historial pero no se puede escribir
+  final bool closed;
 
   DateTime get lastActivity => lastMessage?.createdAt ?? createdAt;
 
@@ -49,6 +52,7 @@ class Conversation {
         ? null
         : LastMessage.fromJson(json['last_message'] as Map<String, dynamic>),
     unreadCount: json['unread_count'] as int? ?? 0,
+    closed: json['closed'] as bool? ?? false,
   );
 }
 

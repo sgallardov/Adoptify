@@ -1,7 +1,8 @@
+import axios from 'axios'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, MessageCircle, Send, UserRound } from 'lucide-react'
+import { ArrowLeft, Lock, MessageCircle, Send, UserRound } from 'lucide-react'
 import Feedback from '../components/Feedback'
 import PageHeading from '../components/PageHeading'
 import UnreadBadge from '../components/UnreadBadge'
@@ -64,6 +65,11 @@ export default function Messages() {
     setConversations(items => items?.map(item => item.id === conversationId ? { ...item, unread_count: 0 } : item) ?? items)
   }
 
+  // La API rechazó un mensaje porque el chat se cerró (otro socio rechazó la postulación): se muestra al tiro
+  function onClosed(conversationId: number) {
+    setConversations(items => items?.map(item => item.id === conversationId ? { ...item, closed: true } : item) ?? items)
+  }
+
   const selected = conversations?.find(item => item.id === selectedId) ?? null
 
   return <>
@@ -84,7 +90,10 @@ export default function Messages() {
                 <UserRound size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-700" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-sm font-semibold text-base-900">{item.user_name}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold text-base-900">{item.user_name}</span>
+                      {item.closed && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-base-100 px-2 py-0.5 text-[11px] font-medium text-base-600"><Lock size={11} aria-hidden="true" />Cerrada</span>}
+                    </span>
                     {item.last_message && <span className="shrink-0 text-xs text-base-500">{shortDate(item.last_message.created_at)}</span>}
                   </span>
                   <span className="flex items-center justify-between gap-2">
@@ -107,13 +116,15 @@ export default function Messages() {
           <Feedback kind="error" title="No encontramos esta conversación" description="Puede que no pertenezca a tu fundación." compact />
           <Link to="/mensajes" className="button-secondary mt-4"><ArrowLeft size={16} />Volver a mensajes</Link>
         </div>}
-        {selected && <ChatPanel key={selected.id} conversation={selected} onSent={message => onSent(selected.id, message)} onRead={() => onRead(selected.id)} />}
+        {selected && <ChatPanel key={selected.id} conversation={selected} onSent={message => onSent(selected.id, message)} onRead={() => onRead(selected.id)} onClosed={() => onClosed(selected.id)} />}
       </section>
     </div>}
   </>
 }
 
-function ChatPanel({ conversation, onSent, onRead }: { conversation: Conversation; onSent: (message: Message) => void; onRead: () => void }) {
+type ChatPanelProps = { conversation: Conversation; onSent: (message: Message) => void; onRead: () => void; onClosed: () => void }
+
+function ChatPanel({ conversation, onSent, onRead, onClosed }: ChatPanelProps) {
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -169,7 +180,9 @@ function ChatPanel({ conversation, onSent, onRead }: { conversation: Conversatio
       onSent(message)
       markRead()
     } catch (failure) {
-      setSendError(errorMessage(failure, 'No se pudo enviar el mensaje. Inténtalo de nuevo.'))
+      // 409: el chat se cerró mientras estaba abierto; el aviso de solo lectura reemplaza al formulario
+      if (axios.isAxiosError(failure) && failure.response?.status === 409) onClosed()
+      else setSendError(errorMessage(failure, 'No se pudo enviar el mensaje. Inténtalo de nuevo.'))
     } finally {
       setSending(false)
     }
@@ -205,7 +218,14 @@ function ChatPanel({ conversation, onSent, onRead }: { conversation: Conversatio
       </ol>}
       <div ref={bottom} />
     </div>
-    <form onSubmit={submit} className="border-t border-base-200 p-4">
+    {conversation.closed && <div role="status" className="flex items-start gap-3 border-t border-base-200 bg-base-50 p-4">
+      <Lock size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-base-500" />
+      <div className="text-sm">
+        <p className="font-semibold text-base-800">Conversación cerrada</p>
+        <p className="mt-1 text-base-600">La postulación fue rechazada. Puedes leer el historial, pero ya no se pueden enviar mensajes. Si hay un caso nuevo, la conversación se abrirá otra vez.</p>
+      </div>
+    </div>}
+    {!conversation.closed && <form onSubmit={submit} className="border-t border-base-200 p-4">
       <label htmlFor="message-body" className="sr-only">Escribe un mensaje</label>
       <div className="flex items-end gap-2">
         <textarea id="message-body" rows={2} value={draft} maxLength={MAX_MESSAGE_LENGTH} disabled={messages === null}
@@ -218,7 +238,7 @@ function ChatPanel({ conversation, onSent, onRead }: { conversation: Conversatio
         <span>Enter envía; Shift + Enter agrega una línea.</span><span>{draft.length}/{MAX_MESSAGE_LENGTH}</span>
       </p>
       {sendError && <p role="alert" className="mt-2 text-sm text-danger-700">{sendError}</p>}
-    </form>
+    </form>}
   </>
 }
 

@@ -202,7 +202,24 @@ class _ConversationTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(isFoundation ? conversation.userName : conversation.foundationName, style: textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            isFoundation ? conversation.userName : conversation.foundationName,
+                            style: textTheme.titleMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        // HU-AJ: postulación rechazada, el chat quedó en solo lectura
+                        if (conversation.closed) ...[
+                          const SizedBox(width: AdoptifySpacing.xs),
+                          Icon(Icons.lock_outline, size: AdoptifySpacing.lg, color: colors.textMuted),
+                          Text('Cerrada', style: textTheme.labelSmall?.copyWith(color: colors.textMuted)),
+                        ],
+                      ],
+                    ),
                     Text(
                       preview,
                       style: unread
