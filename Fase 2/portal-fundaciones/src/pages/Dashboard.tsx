@@ -16,7 +16,7 @@ export default function Dashboard() {
   const { animals, loading, error, retry } = useAnimals()
   const { user } = useAuth()
   return <>
-    <PageHeading eyebrow="Un nuevo día, nuevas oportunidades" title={`Hola, ${user?.full_name ?? 'fundación'} 👋`} description="Este es el espacio de quienes hacen posible una segunda oportunidad." />
+    <PageHeading eyebrow="Un nuevo día, nuevas oportunidades" title={`Hola, ${user?.full_name ?? 'fundación'}`} description="Este es el espacio de quienes hacen posible una segunda oportunidad." />
     <section className="relative mb-7 overflow-hidden rounded-3xl bg-forest p-7 text-on-accent sm:p-9" aria-label="Bienvenida">
       <PawPrint className="pointer-events-none absolute -right-6 -top-5 size-60 -rotate-12 text-on-accent/5" strokeWidth={1} />
       <div className="relative max-w-xl">
