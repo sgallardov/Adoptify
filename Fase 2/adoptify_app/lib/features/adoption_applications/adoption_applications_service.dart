@@ -42,6 +42,13 @@ class MyApplication {
         'rejected' => 'Por ahora no fue aprobada',
         _ => 'En revisión',
       };
+
+  // Etiqueta corta para la tarjeta del animal (favoritos de Conecta y su ficha, HU-AX)
+  String get badgeLabel => switch (status) {
+        'approved' => 'Postulación aprobada',
+        'rejected' => 'Postulación no aprobada',
+        _ => 'Postulación enviada',
+      };
 }
 
 class AdoptionApplicationsService {
@@ -59,6 +66,9 @@ class AdoptionApplicationsService {
     final data = await _api.get('/adoption-applications/mine') as List<dynamic>;
     return [for (final item in data) MyApplication.fromJson(item as Map<String, dynamic>)];
   }
+
+  // Mis postulaciones por animal, para marcar en sus tarjetas a cuáles ya postulé (HU-AX)
+  Future<Map<int, MyApplication>> mineByAnimal() async => {for (final item in await listMine()) item.animalId: item};
 
   Future<void> withdraw(int id) => _api.delete('/adoption-applications/$id');
 }

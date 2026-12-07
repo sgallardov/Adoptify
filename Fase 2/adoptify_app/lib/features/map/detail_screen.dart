@@ -11,6 +11,8 @@ import '../../shared/map/map_controls.dart';
 import '../../shared/map/map_style.dart';
 import '../../shared/widgets/content_width.dart';
 import '../../shared/widgets/network_photo.dart';
+import '../adoption_applications/adoption_applications_service.dart';
+import '../adoption_applications/application_badge.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_service.dart';
 import '../foundations/foundation_service.dart';
@@ -80,11 +82,7 @@ class AnimalDetailScreen extends StatelessWidget {
                     ],
                     if (AuthScope.of(context).user?.isFoundation == false && animal.status == 'available') ...[
                       const SizedBox(height: AdoptifySpacing.lg),
-                      FilledButton.icon(
-                        onPressed: () => context.push('/animales/${animal.id}/postular', extra: animal),
-                        icon: const Icon(Icons.assignment_outlined),
-                        label: const Text('Postular a adoptar'),
-                      ),
+                      _ApplyAction(animal: animal),
                     ],
                   ],
                 ),
@@ -93,6 +91,63 @@ class AnimalDetailScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// "Postular a adoptar", o la etiqueta de la postulación si ya postulé a este animal (HU-AX).
+// El backend no acepta una segunda postulación mientras la primera no se retire.
+class _ApplyAction extends StatefulWidget {
+  const _ApplyAction({required this.animal});
+
+  final Animal animal;
+
+  @override
+  State<_ApplyAction> createState() => _ApplyActionState();
+}
+
+class _ApplyActionState extends State<_ApplyAction> {
+  MyApplication? _application;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _load();
+  }
+
+  // Si falla, se ofrece postular igual: el backend responde con el motivo si ya había postulado
+  Future<void> _load() async {
+    try {
+      final mine = await AdoptionApplicationsService(AuthScope.of(context).api).mineByAnimal();
+      if (mounted) setState(() => _application = mine[widget.animal.id]);
+    } catch (_) {}
+  }
+
+  Future<void> _apply() async {
+    await context.push('/animales/${widget.animal.id}/postular', extra: widget.animal);
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final application = _application;
+    if (application != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ApplicationBadge(application: application),
+          const SizedBox(height: AdoptifySpacing.xs),
+          Text('Puedes ver su estado en Perfil → Mis postulaciones.', style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+    }
+    return FilledButton.icon(
+      onPressed: _apply,
+      icon: const Icon(Icons.assignment_outlined),
+      label: const Text('Postular a adoptar'),
     );
   }
 }
