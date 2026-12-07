@@ -437,6 +437,24 @@ class FakeApi {
     if (request.url.path == '/adoption-applications/mine') {
       return _json(200, myApplications);
     }
+    final applyAnimal = RegExp(r'^/adoption-applications/animals/(\d+)$').firstMatch(request.url.path);
+    if (applyAnimal != null && request.method == 'POST') {
+      final animalId = int.parse(applyAnimal.group(1)!);
+      if (myApplications.any((a) => a['animal_id'] == animalId)) {
+        return _json(409, {'detail': 'Ya enviaste una postulación para este animal.'});
+      }
+      final application = {
+        'id': myApplications.length + 1,
+        'animal_id': animalId,
+        'animal_name': 'Luna',
+        'animal_photo_url': null,
+        'foundation_name': 'Fundación Patitas',
+        'status': 'submitted',
+        'created_at': '2026-12-07T10:00:00Z',
+      };
+      myApplications.insert(0, application);
+      return _json(201, application);
+    }
     final withdrawApplication = RegExp(r'^/adoption-applications/(\d+)$').firstMatch(request.url.path);
     if (withdrawApplication != null && request.method == 'DELETE') {
       if (withdrawFails) return _json(503, {'detail': 'No se pudo retirar la postulación.'});

@@ -6,6 +6,8 @@ import '../../core/api_client.dart';
 import '../../shared/widgets/animal_photo.dart';
 import '../../shared/widgets/coming_soon.dart';
 import '../../shared/widgets/content_width.dart';
+import '../adoption_applications/adoption_applications_service.dart';
+import '../adoption_applications/application_badge.dart';
 import '../auth/auth_controller.dart';
 import 'match_service.dart';
 
@@ -19,6 +21,8 @@ class FavoritesScreen extends StatefulWidget {
 
 class _FavoritesScreenState extends State<FavoritesScreen> {
   List<MatchAnimal>? _items;
+  // Postulaciones por animal (HU-AX); si no cargan, la lista se muestra igual sin etiquetas
+  Map<int, MyApplication> _applications = const {};
   String? _error;
   bool _started = false;
 
@@ -33,12 +37,27 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }
 
   Future<void> _load() async {
+    final applications = _loadApplications();
     try {
       final items = await _service.fetchFavorites();
       if (mounted) setState(() => _items = items);
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error, 'No pudimos cargar tus favoritos.'));
     }
+    await applications;
+  }
+
+  Future<void> _loadApplications() async {
+    try {
+      final applications = await AdoptionApplicationsService(AuthScope.of(context).api).mineByAnimal();
+      if (mounted) setState(() => _applications = applications);
+    } catch (_) {}
+  }
+
+  // Al volver de la ficha (donde se postula) se refrescan las etiquetas
+  Future<void> _open(MatchAnimal animal) async {
+    await context.push('/animales/${animal.id}', extra: animal.toAnimal());
+    if (mounted) await _loadApplications();
   }
 
   Future<void> _remove(MatchAnimal animal) async {
@@ -71,8 +90,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         padding: const EdgeInsets.all(AdoptifySpacing.lg),
                         itemCount: items.length,
                         separatorBuilder: (_, _) => const SizedBox(height: AdoptifySpacing.md),
-                        itemBuilder: (context, index) =>
-                            _FavoriteTile(animal: items[index], onRemove: () => _remove(items[index])),
+                        itemBuilder: (context, index) => _FavoriteTile(
+                          animal: items[index],
+                          application: _applications[items[index].id],
+                          onOpen: () => _open(items[index]),
+                          onRemove: () => _remove(items[index]),
+                        ),
                       ),
                     ),
     );
@@ -80,9 +103,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 }
 
 class _FavoriteTile extends StatelessWidget {
-  const _FavoriteTile({required this.animal, required this.onRemove});
+  const _FavoriteTile({required this.animal, required this.application, required this.onOpen, required this.onRemove});
 
   final MatchAnimal animal;
+  final MyApplication? application;
+  final VoidCallback onOpen;
   final VoidCallback onRemove;
 
   @override
@@ -102,7 +127,7 @@ class _FavoriteTile extends StatelessWidget {
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
-          onTap: () => context.push('/animales/${animal.id}', extra: animal.toAnimal()),
+          onTap: onOpen,
           child: Padding(
             padding: const EdgeInsets.all(AdoptifySpacing.md),
             child: Row(
@@ -116,6 +141,10 @@ class _FavoriteTile extends StatelessWidget {
                 Text(animal.name, style: textTheme.titleMedium),
                 Text('${animal.species} · ${animal.age} · ${animal.size}', style: textTheme.bodySmall),
                 Text(compatibilityLabel(animal.percent), style: textTheme.labelMedium?.copyWith(color: colors.primaryText)),
+                if (application != null) ...[
+                  const SizedBox(height: AdoptifySpacing.xs),
+                  ApplicationBadge(application: application!),
+                ],
               ],
             ),
           ),
