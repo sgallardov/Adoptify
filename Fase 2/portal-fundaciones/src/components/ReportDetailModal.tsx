@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, HandHeart, MapPin, PawPrint, Undo2, X } from 'lucide-react'
+import { CheckCircle2, HandHeart, Navigation, PawPrint, Undo2, X } from 'lucide-react'
+import { directionsUrl } from '../services/directions'
 import { canResolve, reportAction } from '../services/reportActions'
 import { reportStatusLabels } from '../services/reports'
 import type { Report } from '../services/reports'
 import { labelList, reportConditionLabels, reportBehaviorLabels, reportSizeLabels } from '../services/reportLabels'
 import { mediaUrl } from '../services/uploads'
-import { directionsUrl } from '../services/externalLinks'
 
 // Detalle de un reporte (HU-AI): se abre al hacer clic en su marcador o popup en el mapa, sin bajar en la
 // página. Usa <dialog> nativo: atrapa el foco, cierra con Esc y oscurece el fondo (ver QuestionnaireDialog).
@@ -63,13 +63,14 @@ export default function ReportDetailModal({ report, myFoundationId, readOnly = f
           <div><dt className="font-semibold text-base-600">Comentarios</dt><dd>{report.description}</dd></div>
         </dl>
 
-        <a href={directionsUrl({ lat: report.latitude, lng: report.longitude })} target="_blank" rel="noopener noreferrer"
-          className="mt-4 inline-flex items-center gap-2 font-semibold text-brand-700 hover:underline">
-          <MapPin size={16} />Cómo llegar
-        </a>
-
         {report.foundation_name && <p className="mt-4 text-sm font-medium text-success-800">Caso tomado por {report.foundation_name}</p>}
         {!report.foundation_name && report.seen_at && <p className="mt-4 text-sm text-base-600">Una fundación ya vio este reporte.</p>}
+
+        {/* Último avistamiento: la ruta se abre en Google Maps, como el botón "Cómo llegar" de la app */}
+        <a href={directionsUrl(report.latitude, report.longitude)} target="_blank" rel="noopener noreferrer"
+          className="button-secondary mt-4" aria-label="Cómo llegar al último avistamiento (abre Google Maps en otra pestaña)">
+          <Navigation size={16} aria-hidden="true" />Cómo llegar
+        </a>
       </div>
 
       {(action || resolvable) && <footer className="flex flex-wrap gap-3 border-t border-base-200 px-6 py-5">
