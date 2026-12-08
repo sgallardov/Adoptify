@@ -6,6 +6,7 @@ import { fetchVeterinaries } from '../services/veterinaries'
 import type { Veterinary } from '../services/veterinaries'
 import { reportStatusLabels } from '../services/reports'
 import type { Report } from '../services/reports'
+import { directionsUrl } from '../services/externalLinks'
 import Feedback from './Feedback'
 
 const MAX_POPUP_DESCRIPTION = 140
@@ -60,6 +61,7 @@ export default function ReportsMap({ reports, center = SANTIAGO, onShowReport }:
         <Popup><strong>{clinic.name}</strong><br />{[clinic.address, clinic.commune].filter(Boolean).join(', ') || 'Dirección no informada'}
           {clinic.phone && <><br /><a href={`tel:${clinic.phone.replaceAll(' ', '')}`}>{clinic.phone}</a></>}
           {clinic.emergency && <><br /><span>Atención de urgencias</span></>}
+          <br /><a href={directionsUrl({ lat: clinic.latitude, lng: clinic.longitude })} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block font-semibold text-brand-700 hover:underline">Cómo llegar</a>
         </Popup>
       </Marker>)}
       {/* Los reportes van encima de las veterinarias (HU-Q), como en la app */}
@@ -72,6 +74,7 @@ export default function ReportsMap({ reports, center = SANTIAGO, onShowReport }:
           {report.foundation_name && <><br /><span>Caso tomado por {report.foundation_name}</span></>}
           <br /><span>{shorten(report.description)}</span>
           <br /><button type="button" onClick={() => onShowReport(report.id)} className="mt-2 font-semibold text-brand-700 hover:underline">Ver reporte</button>
+          <br /><a href={directionsUrl({ lat: report.latitude, lng: report.longitude })} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 hover:underline">Cómo llegar</a>
         </Popup>
       </Marker>)}
     </MapContainer>
