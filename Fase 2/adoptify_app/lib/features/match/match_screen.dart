@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -188,6 +190,7 @@ class _MatchScreenState extends State<MatchScreen> {
               )
             : _Deck(
                 card: _cards[_index],
+                next: _index + 1 < _cards.length ? _cards[_index + 1] : null,
                 remaining: _cards.length - _index,
                 onPass: () => _next(like: false),
                 onLike: () => _next(like: true),
@@ -245,28 +248,93 @@ class _Done extends StatelessWidget {
   }
 }
 
-class _Deck extends StatelessWidget {
-  const _Deck({required this.card, required this.remaining, required this.onPass, required this.onLike, required this.onOpen});
+// Difuminado máximo de la siguiente tarjeta mientras se desliza la actual
+const _nextCardBlur = 12.0;
+const _nextCardScale = 0.94;
+
+class _Deck extends StatefulWidget {
+  const _Deck({
+    required this.card,
+    required this.next,
+    required this.remaining,
+    required this.onPass,
+    required this.onLike,
+    required this.onOpen,
+  });
 
   final MatchAnimal card;
+  // La que viene después: se ve detrás, difuminada, mientras se desliza la actual. null si es la última
+  final MatchAnimal? next;
   final int remaining;
   final VoidCallback onPass;
   final VoidCallback onLike;
   final VoidCallback onOpen;
 
   @override
+  State<_Deck> createState() => _DeckState();
+}
+
+class _DeckState extends State<_Deck> {
+  // Cuánto se ha deslizado la tarjeta actual: 0 quieta, 1 fuera de la pantalla
+  final _progress = ValueNotifier<double>(0);
+
+  @override
+  void didUpdateWidget(_Deck old) {
+    super.didUpdateWidget(old);
+    if (old.card.id != widget.card.id) _progress.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final next = widget.next;
     return ContentWidth(
       child: Padding(
         padding: const EdgeInsets.all(AdoptifySpacing.lg),
         child: Column(
           children: [
             Expanded(
-              child: Dismissible(
-                key: ValueKey(card.id),
-                onDismissed: (direction) => direction == DismissDirection.startToEnd ? onLike() : onPass(),
-                child: _AnimalCard(card: card, onOpen: onOpen),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (next != null)
+                    // Detrás de la actual: se enfoca y crece a medida que la actual sale, y al salir del todo queda
+                    // nítida. Quieta no se muestra (Offstage), pero ya está armada y su foto cargada.
+                    ValueListenableBuilder<double>(
+                      valueListenable: _progress,
+                      builder: (context, progress, child) {
+                        final blur = _nextCardBlur * (1 - progress);
+                        return Offstage(
+                          offstage: progress == 0,
+                          child: Transform.scale(
+                            scale: _nextCardScale + (1 - _nextCardScale) * progress,
+                            child: ImageFiltered(
+                              key: const ValueKey('next-card-blur'),
+                              imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.decal),
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(child: _AnimalCard(key: ValueKey('next-${next.id}'), card: next, onOpen: null)),
+                      ),
+                    ),
+                  Dismissible(
+                    key: ValueKey(widget.card.id),
+                    // Sin la animación de encogerse: al salir, la de atrás ya está nítida y pasa a ser la actual
+                    resizeDuration: null,
+                    onUpdate: (details) => _progress.value = details.progress.clamp(0.0, 1.0),
+                    onDismissed: (direction) => direction == DismissDirection.startToEnd ? widget.onLike() : widget.onPass(),
+                    child: _AnimalCard(card: widget.card, onOpen: widget.onOpen),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AdoptifySpacing.lg),
@@ -276,20 +344,20 @@ class _Deck extends StatelessWidget {
                 IconButton.outlined(
                   tooltip: 'Pasar',
                   iconSize: 32,
-                  onPressed: onPass,
+                  onPressed: widget.onPass,
                   icon: Icon(Icons.close, color: colors.textMuted),
                 ),
                 const SizedBox(width: AdoptifySpacing.xxl),
                 IconButton.filled(
                   tooltip: 'Me gusta',
                   iconSize: 32,
-                  onPressed: onLike,
+                  onPressed: widget.onLike,
                   icon: const Icon(Icons.favorite),
                 ),
               ],
             ),
             const SizedBox(height: AdoptifySpacing.sm),
-            Text('Quedan $remaining', style: Theme.of(context).textTheme.bodySmall),
+            Text('Quedan ${widget.remaining}', style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),
@@ -298,10 +366,11 @@ class _Deck extends StatelessWidget {
 }
 
 class _AnimalCard extends StatelessWidget {
-  const _AnimalCard({required this.card, required this.onOpen});
+  const _AnimalCard({super.key, required this.card, required this.onOpen});
 
   final MatchAnimal card;
-  final VoidCallback onOpen;
+  // null en la tarjeta de atrás, que no se puede tocar
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
