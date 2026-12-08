@@ -74,8 +74,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Pasar'));
     await tester.pumpAndSettle();
-    expect(find.text('Viste todas las mascotas'), findsOneWidget);
-    expect(find.text('Marcaste 1 como favorita. Descartaste 1.'), findsOneWidget);
+    expect(find.text('No quedan más peludos por ver'), findsOneWidget);
+    expect(find.text('Guardaste 1 en favoritos. Descartaste 1.'), findsOneWidget);
+    expect(find.byIcon(Icons.pets), findsOneWidget);
   });
 
   testWidgets('al deslizar se ve detrás la siguiente mascota difuminada y al soltar del todo queda nítida', (tester) async {

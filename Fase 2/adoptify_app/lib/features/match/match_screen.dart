@@ -191,7 +191,6 @@ class _MatchScreenState extends State<MatchScreen> {
             : _Deck(
                 card: _cards[_index],
                 next: _index + 1 < _cards.length ? _cards[_index + 1] : null,
-                remaining: _cards.length - _index,
                 onPass: () => _next(like: false),
                 onLike: () => _next(like: true),
                 onOpen: () => _openDetail(_cards[_index]),
@@ -221,6 +220,10 @@ class _Prompt extends StatelessWidget {
       );
 }
 
+// La patita del logo, muy suave, cuando ya no quedan mascotas por ver
+const _donePawSize = 96.0;
+const _donePawOpacity = 0.22;
+
 class _Done extends StatelessWidget {
   const _Done({required this.liked, required this.discarded, required this.onReload, this.onRestore});
 
@@ -231,19 +234,56 @@ class _Done extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final favorites = liked == 0 ? 'No marcaste ninguna como favorita.' : 'Marcaste $liked como favorita${liked == 1 ? '' : 's'}.';
-    final passed = discarded == 0 ? '' : ' Descartaste $discarded.';
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ComingSoon(icon: Icons.check_circle_outline, title: 'Viste todas las mascotas', message: '$favorites$passed'),
-        if (onRestore != null) ...[
-          FilledButton.icon(onPressed: onRestore, icon: const Icon(Icons.replay), label: const Text('Ver descartados')),
-          const SizedBox(height: AdoptifySpacing.sm),
-        ],
-        OutlinedButton(onPressed: onReload, child: const Text('Actualizar')),
-        const SizedBox(height: AdoptifySpacing.xxl),
-      ],
+    final colors = context.colors;
+    final textTheme = Theme.of(context).textTheme;
+    final summary = [
+      if (liked > 0) 'Guardaste $liked en favoritos.',
+      if (discarded > 0) 'Descartaste $discarded.',
+    ].join(' ');
+    // Aparece de a poco, salvo que el teléfono pida menos animaciones
+    final animate = !MediaQuery.of(context).disableAnimations;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AdoptifySpacing.xxl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: animate ? 0 : 1, end: 1),
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeOut,
+            builder: (context, value, child) => Opacity(
+              opacity: value,
+              child: Transform.translate(offset: Offset(0, AdoptifySpacing.sm * (1 - value)), child: child),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(Icons.pets, size: _donePawSize, color: colors.primary.withValues(alpha: _donePawOpacity)),
+                ),
+                const SizedBox(height: AdoptifySpacing.xl),
+                Text('No quedan más peludos por ver', style: textTheme.titleLarge, textAlign: TextAlign.center),
+                const SizedBox(height: AdoptifySpacing.sm),
+                Text(
+                  '¡Vuelve pronto! Las fundaciones publican nuevas mascotas en adopción todo el tiempo.',
+                  style: textTheme.bodyMedium?.copyWith(color: colors.textMuted),
+                  textAlign: TextAlign.center,
+                ),
+                if (summary.isNotEmpty) ...[
+                  const SizedBox(height: AdoptifySpacing.md),
+                  Text(summary, style: textTheme.bodySmall?.copyWith(color: colors.textMuted), textAlign: TextAlign.center),
+                ],
+                const SizedBox(height: AdoptifySpacing.xl),
+                if (onRestore != null) ...[
+                  FilledButton.icon(onPressed: onRestore, icon: const Icon(Icons.replay), label: const Text('Ver descartados')),
+                  const SizedBox(height: AdoptifySpacing.sm),
+                ],
+                OutlinedButton(onPressed: onReload, child: const Text('Actualizar')),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -256,7 +296,6 @@ class _Deck extends StatefulWidget {
   const _Deck({
     required this.card,
     required this.next,
-    required this.remaining,
     required this.onPass,
     required this.onLike,
     required this.onOpen,
@@ -265,7 +304,6 @@ class _Deck extends StatefulWidget {
   final MatchAnimal card;
   // La que viene después: se ve detrás, difuminada, mientras se desliza la actual. null si es la última
   final MatchAnimal? next;
-  final int remaining;
   final VoidCallback onPass;
   final VoidCallback onLike;
   final VoidCallback onOpen;
@@ -356,8 +394,6 @@ class _DeckState extends State<_Deck> {
                 ),
               ],
             ),
-            const SizedBox(height: AdoptifySpacing.sm),
-            Text('Quedan ${widget.remaining}', style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),

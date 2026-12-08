@@ -50,7 +50,6 @@ void main() {
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     expect(find.text('Luna'), findsOneWidget);
-    expect(find.text('Quedan 2'), findsOneWidget);
   });
 
   testWidgets('sin descripción la ficha no deja el título vacío', (tester) async {
@@ -91,12 +90,11 @@ void main() {
     await tester.tap(find.byTooltip('Actualizar'));
     await tester.pumpAndSettle();
     expect(find.text('Thor'), findsOneWidget);
-    expect(find.text('Quedan 1'), findsOneWidget);
+    expect(find.text('Luna'), findsNothing);
 
     await tester.tap(find.byTooltip('Ver descartados'));
     await tester.pumpAndSettle();
     expect(find.text('Luna'), findsOneWidget);
-    expect(find.text('Quedan 2'), findsOneWidget);
   });
 
   testWidgets('los poco compatibles van al final con su rótulo', (tester) async {
@@ -125,7 +123,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Pasar'));
     await tester.pumpAndSettle();
-    expect(find.text('Viste todas las mascotas'), findsOneWidget);
+    expect(find.text('No quedan más peludos por ver'), findsOneWidget);
     expect(find.text('Ver descartados'), findsOneWidget);
   });
 }
