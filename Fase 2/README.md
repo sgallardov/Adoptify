@@ -499,6 +499,20 @@ El admin también ve `/reportes` (reportes y veterinarias) en el portal, sin tom
 * **Mensajes no leídos (+n):** `conversation_reads` guarda, por conversación y **por cuenta**, el id del último mensaje leído (`last_read_message_id`; nunca retrocede). No leídos = mensajes **del otro lado** posteriores a esa lectura: para el adoptante, los de la fundación y las preguntas automáticas; para la fundación, solo los del adoptante (lo que escribe otro socio no cuenta, pero cada socio lleva su propio contador). Una conversación queda leída al pedir sus mensajes, al escribir en ella o al responder el cuestionario (la siguiente pregunta llega en esa misma respuesta). El portal muestra **+n** junto a *Mensajes* en el menú y en cada chat de la lista; la app, sobre el ícono de la pestaña *Mensajes* (adoptante y fundación) y en cada chat. Sin mensajes nuevos no hay contador; desde 100 se muestra +99. El total se consulta al cambiar de página o pestaña y cada 15 s (mismo sondeo). Migración `0025`, con RLS; los chats que ya existían parten leídos hasta su último mensaje.
 * **Chat cerrado (HU-AJ):** rechazar una postulación (*No continuar* en Postulaciones, `PATCH .../status` con `rejected`, o *Rechazar* en el cuestionario) cierra el chat de esa persona con la fundación (`conversations.closed_at`, migración `0026`), aunque tenga otra postulación activa: el chat es uno por persona y fundación. Cerrado, se lee el historial (el mensaje del rechazo queda como el último) pero enviar un mensaje o responder el cuestionario responde `409`. `GET /conversations` trae `closed`. Se reabre con el siguiente caso: una postulación nueva, *Invitar a conversar*, aprobar o aceptar una postulación, o *Conversar*. Los chats con otras fundaciones no cambian. El portal y la app muestran el aviso **Conversación cerrada** en lugar del campo para escribir, y la marca *Cerrada* en la lista. Lógica en `services/conversation_status.py`.
 
+### Postulación de fundaciones nuevas (HU-AR)
+
+Una fundación sin cuenta pide su alta desde el login del portal, en vez de que un admin la cree a mano con `create_user.py`. Queda **pendiente** hasta que un admin la resuelve: no crea ninguna cuenta por sí sola.
+
+| Endpoint | Rol | Descripción |
+| --- | --- | --- |
+| `POST /api/v1/foundation-applications` | Pública | Nombre de la fundación, RUT, nombre/correo/teléfono de contacto, comuna, dirección, sitio web (opcional) y descripción (20 a 1000 caracteres). `409` si el RUT o el correo ya los usa una fundación, un usuario o una postulación pendiente. |
+| `GET /api/v1/admin/foundation-applications` | `admin` | Lista, con `status` opcional (`pending`, `approved`, `rejected`); sin filtro, primero las pendientes. |
+| `GET /api/v1/admin/foundation-applications/{id}` | `admin` | Detalle de una postulación. |
+| `POST /api/v1/admin/foundation-applications/{id}/approve` | `admin` | Solo si está pendiente. Crea la `Foundation` y su `User` (rol `foundation`) con una contraseña temporal generada al azar, y la envía por correo (HU-I reutiliza `services/email.py`); `409` si el RUT o el correo ya están en uso. Si el correo falla, la cuenta queda creada igual (`503` avisando que se avise manualmente). |
+| `POST /api/v1/admin/foundation-applications/{id}/reject` | `admin` | Solo si está pendiente. Pide `reason` (motivo, obligatorio) y avisa por correo; si el correo falla, el rechazo queda guardado igual. |
+
+Modelo `FoundationApplication` (migración `0028`, con RLS). En el portal: enlace "¿Tu fundación no está en Adoptify? Postula aquí" en `Login.tsx`, formulario público en `/postular` (`ApplyFoundation.tsx`) y sección **Postulaciones** del menú de administración (`/admin/postulaciones`, `AdminApplications.tsx`) con los filtros por estado y las acciones Aprobar / Rechazar (con motivo).
+
 ### Cuestionario de adopción por chat (HU-G3)
 
 Al apretar **Conversar** junto a una persona interesada en una mascota (portal: Mis animales → ficha → Interesados;

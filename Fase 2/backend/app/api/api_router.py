@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import health, auth, animals, foundations, reports, uploads, users, veterinary_clinics, foundation_members, adoption_applications, foster_applications, conversations, geocoding, adoption_forms, admin
+from app.api.v1.endpoints import health, auth, animals, foundations, reports, uploads, users, veterinary_clinics, foundation_members, adoption_applications, foster_applications, conversations, geocoding, adoption_forms, admin, foundation_applications
 
 api_router = APIRouter()
 
@@ -20,3 +20,4 @@ api_router.include_router(conversations.router, prefix="/conversations", tags=["
 api_router.include_router(geocoding.router, prefix="/geocode", tags=["Direcciones"])
 api_router.include_router(adoption_forms.router, tags=["Formulario de adopción"])
 api_router.include_router(admin.router, prefix="/admin", tags=["Administración"])
+api_router.include_router(foundation_applications.router, prefix="/foundation-applications", tags=["Postulaciones de fundaciones"])
