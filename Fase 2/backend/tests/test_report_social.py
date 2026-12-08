@@ -1,4 +1,3 @@
-import random
 import uuid
 
 import pytest
@@ -9,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.report import AbandonedDogReport
 from app.models.user import User
+from tests.test_login import unique_rut
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ async def make_user(async_client: AsyncClient, db_session: AsyncSession):
 
     async def create() -> dict:
         email = f"social_{uuid.uuid4().hex[:10]}@adoptify.cl"
-        rut = f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+        rut = unique_rut()
         await async_client.post(
             "/api/v1/auth/register",
             json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Vecino Prueba"},

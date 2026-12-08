@@ -138,7 +138,7 @@ async def test_deleting_a_foundation_removes_everything_and_frees_its_reports(as
     other = AbandonedDogReport(description=f"Test admin {tag} de otra", status="in_rescue", taken_by_foundation_id=empty_id,
                                location=location)
     db_session.add_all([taken, resolved, other, FoundationApplication(
-        foundation_name=f"Zeta Rescate {tag}", rut="76.123.456-7", contact_name="Contacto", contact_email=f"test_adm_post_{tag}@adoptify.cl",
+        foundation_name=f"Zeta Rescate {tag}", rut="76.123.456-0", contact_name="Contacto", contact_email=f"test_adm_post_{tag}@adoptify.cl",
         contact_phone="+56911112222", commune="Ñuñoa", address="Calle 1", description="Postulación", status="approved",
         created_foundation_id=rich_id,
     )])

@@ -1,4 +1,3 @@
-import random
 import uuid
 from pathlib import Path
 
@@ -9,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.user import User
+from tests.test_login import unique_rut
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -18,7 +18,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 async def auth_headers(async_client: AsyncClient, db_session: AsyncSession):
     """Registra un usuario, inicia sesión y lo elimina al terminar."""
     email = f"upload_{uuid.uuid4().hex[:10]}@adoptify.cl"
-    rut = f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    rut = unique_rut()
     await async_client.post(
         "/api/v1/auth/register",
         json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Subida"},

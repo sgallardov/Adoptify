@@ -1,4 +1,3 @@
-import random
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -12,6 +11,7 @@ from app.core.security import decode_access_token, hash_password
 from app.models.login_challenge import LoginChallenge
 from app.models.user import User
 from app.services import email, two_factor
+from tests.test_login import unique_rut
 
 PASSWORD = "ClaveSegura123!"
 
@@ -38,7 +38,7 @@ async def accounts(db_session: AsyncSession):
     def user(label: str, enabled: bool) -> User:
         return User(
             email=f"test_2fa_{label}_{tag}@adoptify.cl",
-            rut=f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}",
+            rut=unique_rut(),
             hashed_password=hash_password(PASSWORD), full_name=f"Test {label}", role="adopter",
             preferences={}, two_factor_enabled=enabled,
         )

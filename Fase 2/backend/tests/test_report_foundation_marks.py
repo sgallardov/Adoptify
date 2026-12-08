@@ -11,6 +11,7 @@ from app.core.security import hash_password
 from app.models.foundation import Foundation
 from app.models.report import AbandonedDogReport
 from app.models.user import User
+from tests.test_login import unique_rut
 
 
 @pytest.fixture
@@ -24,9 +25,9 @@ async def report_world(async_client: AsyncClient, db_session: AsyncSession):
     db_session.add_all(foundations)
     await db_session.flush()
     users = {
-        "a": User(email=f"fundacion_a_{tag}@test.cl", rut=f"{random.randint(30_000_000, 99_999_999)}-3", hashed_password=hash_password(password), full_name="Fundación A", role="foundation", foundation_id=foundations[0].id),
-        "b": User(email=f"fundacion_b_{tag}@test.cl", rut=f"{random.randint(30_000_000, 99_999_999)}-4", hashed_password=hash_password(password), full_name="Fundación B", role="foundation", foundation_id=foundations[1].id),
-        "adopter": User(email=f"adopter_{tag}@test.cl", rut=f"{random.randint(30_000_000, 99_999_999)}-5", hashed_password=hash_password(password), full_name="Adoptante", role="adopter"),
+        "a": User(email=f"fundacion_a_{tag}@test.cl", rut=unique_rut(), hashed_password=hash_password(password), full_name="Fundación A", role="foundation", foundation_id=foundations[0].id),
+        "b": User(email=f"fundacion_b_{tag}@test.cl", rut=unique_rut(), hashed_password=hash_password(password), full_name="Fundación B", role="foundation", foundation_id=foundations[1].id),
+        "adopter": User(email=f"adopter_{tag}@test.cl", rut=unique_rut(), hashed_password=hash_password(password), full_name="Adoptante", role="adopter"),
     }
     report = AbandonedDogReport(description="Reporte para gestión de fundaciones", status="reported", location=WKTElement("POINT(-72.07 -45.58)", srid=4326))
     db_session.add_all([*users.values(), report])
