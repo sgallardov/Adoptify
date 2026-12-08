@@ -1,18 +1,22 @@
-"""Vista de administración (HU-AD): solo lectura y solo para el rol admin.
+"""Vista de administración (HU-AD): solo para el rol admin.
 
 Todos los endpoints dependen de `require_admin`, así que un adoptante o una fundación recibe 403
-antes de validar nada más. Leer los mensajes de una conversación deja un registro de auditoría.
+antes de validar nada más. Leer los mensajes de una conversación deja un registro de auditoría, y
+también eliminar una cuenta o una fundación (con el motivo).
 """
+import logging
 import secrets
 import string
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.auth import get_current_user
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.database import get_db
 from app.models.admin_audit import AdminAuditLog
@@ -23,17 +27,23 @@ from app.models.foundation import Foundation
 from app.models.foundation_application import FoundationApplication
 from app.models.user import User
 from app.schemas.admin import (
-    AdminConversationDetail, AdminConversationOut, AdminFoundationOut, AdminFoundationPage, AdminMessageOut,
+    AdminConversationDetail, AdminConversationOut, AdminDeletionRequest, AdminFoundationOut, AdminFoundationPage,
+    AdminMessageOut, AdminUserOut, AdminUserPage,
 )
 from app.schemas.animal import AnimalResponse
 from app.schemas.foundation_application import FoundationApplicationDecision, FoundationApplicationOut
+from app.services import storage
+from app.services.account_deletion import delete_account
 from app.services.email import EmailError, send_foundation_application_approved, send_foundation_application_rejected
+from app.services.foundation_deletion import delete_foundation
 
 MESSAGES_LIMIT = 500
 NOT_FOUND_FOUNDATION = "Fundación no encontrada."
 NOT_FOUND_CONVERSATION = "Conversación no encontrada."
 NOT_FOUND_APPLICATION = "Postulación no encontrada."
 DB_ERROR = "No pudimos cargar la información. Inténtalo nuevamente."
+NOT_FOUND_USER = "Cuenta no encontrada."
+logger = logging.getLogger("adoptify")
 
 
 async def require_admin(current_user: User = Depends(get_current_user)) -> User:
@@ -347,3 +357,127 @@ async def reject_foundation_application(
         pass
     await db.refresh(application)
     return application
+
+
+# ---------- Cuentas: listar y eliminar ----------
+
+@router.get("/users", response_model=AdminUserPage, summary="Cuentas de la plataforma, con buscador")
+async def list_users(
+    search: str | None = Query(None, max_length=100, description="Busca en el nombre y el correo"),
+    role: Literal["adopter", "foundation", "admin"] | None = Query(None, description="Filtra por rol"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    condition = []
+    term = (search or "").strip()
+    if term:
+        pattern = f"%{term}%"
+        condition.append(or_(User.full_name.ilike(pattern), User.email.ilike(pattern)))
+    if role:
+        condition.append(User.role == role)
+    try:
+        total = (await db.execute(select(func.count(User.id)).where(*condition))).scalar_one()
+        rows = (await db.execute(
+            select(User, Foundation.name)
+            .outerjoin(Foundation, Foundation.id == User.foundation_id)
+            .where(*condition)
+            .order_by(User.full_name, User.id)
+            .limit(page_size)
+            .offset((page - 1) * page_size)
+        )).all()
+    except SQLAlchemyError:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=DB_ERROR)
+    items = [
+        AdminUserOut(
+            id=user.id, full_name=user.full_name, email=user.email, role=user.role, foundation_id=user.foundation_id,
+            foundation_name=foundation_name, created_at=user.created_at, is_self=user.id == admin.id,
+        )
+        for user, foundation_name in rows
+    ]
+    return AdminUserPage(items=items, total=total, page=page, page_size=page_size)
+
+
+async def _delete_photos(photos: set[str]) -> None:
+    """Después del commit: si el bucket falla, las fotos quedan huérfanas y las borra cleanup_demo."""
+    if not settings.storage_enabled:
+        return
+    try:
+        await storage.delete_photos(photos)
+    except storage.StorageError:
+        logger.warning("No se pudieron borrar %d fotos de una eliminación desde administración", len(photos))
+
+
+@router.delete(
+    "/users/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eliminar una cuenta, con motivo",
+    description=(
+        "Borrado definitivo, con la misma lógica que cuando una persona elimina su cuenta desde la app (HU-AU): "
+        "sus datos, postulaciones, chats, favoritos, reportes y comentarios. Una cuenta de fundación se borra "
+        "sola: la fundación sigue (para borrarla entera, DELETE /admin/foundations/{id}). El motivo queda en la "
+        "auditoría. No se puede eliminar la propia cuenta."
+    ),
+    responses={
+        400: {"description": "Es tu propia cuenta"},
+        404: {"description": "La cuenta no existe"},
+        422: {"description": "Falta el motivo o es muy corto"},
+    },
+)
+async def delete_user(
+    user_id: int,
+    payload: AdminDeletionRequest,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    if user_id == admin.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="No puedes eliminar tu propia cuenta.")
+    try:
+        user = await db.get(User, user_id)
+        if user is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_USER)
+        photos = await delete_account(db, user)
+        db.add(AdminAuditLog(admin_id=admin.id, action="delete_user", target_type="user", target_id=user_id, reason=payload.reason))
+        await db.commit()
+    except HTTPException:
+        raise
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo eliminar la cuenta. Inténtalo nuevamente.")
+    await _delete_photos(photos)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/foundations/{foundation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eliminar una fundación completa, con motivo",
+    description=(
+        "Borrado definitivo de la fundación y de todo lo suyo: sus cuentas, animales (con fotos), chats, "
+        "postulaciones, preguntas del cuestionario, socios y la postulación con que se registró. Los reportes que "
+        "había tomado vuelven a quedar disponibles. El motivo queda en la auditoría."
+    ),
+    responses={404: {"description": "La fundación no existe"}, 422: {"description": "Falta el motivo o es muy corto"}},
+)
+async def delete_foundation_endpoint(
+    foundation_id: int,
+    payload: AdminDeletionRequest,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        foundation = await _foundation_or_404(db, foundation_id)
+        photos = await delete_foundation(db, foundation)
+        db.add(AdminAuditLog(
+            admin_id=admin.id, action="delete_foundation", target_type="foundation", target_id=foundation_id,
+            reason=payload.reason,
+        ))
+        await db.commit()
+    except HTTPException:
+        raise
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="No se pudo eliminar la fundación. Inténtalo nuevamente.")
+    await _delete_photos(photos)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
