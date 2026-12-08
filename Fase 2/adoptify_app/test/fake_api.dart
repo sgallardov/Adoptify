@@ -75,6 +75,8 @@ class FakeApi {
   // Nombre y contraseña de Matías: se pueden cambiar desde el Perfil
   String matiasName = matias['full_name'] as String;
   String matiasPassword = 'Adoptante2026';
+  // Matías eliminó su cuenta desde el Perfil (DELETE /users/me)
+  bool accountDeleted = false;
   String? matiasPhone;
   // Verificación en dos pasos de Matías (HU-I). El código bueno es 123456; 999999 simula uno vencido.
   bool twoFactor = false;
@@ -654,6 +656,13 @@ class FakeApi {
           return _json(400, {'detail': 'La contraseña actual no es correcta.'});
         }
         matiasPassword = body['new_password'] as String;
+        return http.Response('', 204);
+      case '/users/me':
+        if (request.method != 'DELETE') return _json(405, {'detail': 'Method Not Allowed'});
+        if (!loggedIn) return _json(401, {'detail': 'Inicia sesión para continuar.'});
+        // Contraseña incorrecta: 400 y no 401, como el backend (la sesión no se cierra)
+        if (body['password'] != matiasPassword) return _json(400, {'detail': 'La contraseña no es correcta.'});
+        accountDeleted = true;
         return http.Response('', 204);
       case '/auth/verify-code':
         return switch (body['code']) {

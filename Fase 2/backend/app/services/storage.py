@@ -126,6 +126,22 @@ async def upload_photo(filename: str, content: bytes, extension: str) -> str:
     return reference(filename)
 
 
+async def delete_photos(filenames: set[str]) -> None:
+    """Borra del bucket esas fotos (por ejemplo, las de los reportes de una cuenta eliminada)."""
+    if not filenames:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.request(
+                "DELETE", f"{_base_url()}/storage/v1/object/{settings.SUPABASE_BUCKET}",
+                json={"prefixes": sorted(filenames)}, headers=_headers(),
+            )
+    except httpx.HTTPError as exc:
+        raise StorageError("Supabase Storage no respondió") from exc
+    if response.status_code >= 400:
+        raise StorageError(f"Supabase Storage respondió {response.status_code} al borrar")
+
+
 async def make_bucket_private() -> None:
     """Pasa el bucket a privado: los enlaces públicos antiguos dejan de funcionar."""
     body = {"public": False, "file_size_limit": settings.MAX_UPLOAD_MB * 1024 * 1024,
