@@ -4,6 +4,7 @@ import RequireAuth from './components/RequireAuth'
 import RequireRole from './components/RequireRole'
 import Layout from './components/Layout'
 import Login from './pages/Login'
+import ApplyFoundation from './pages/ApplyFoundation'
 import Animals from './pages/Animals'
 import AnimalDetail from './pages/AnimalDetail'
 import AnimalForm from './pages/AnimalForm'
@@ -12,6 +13,7 @@ import Reports from './pages/Reports'
 import FosterApplications from './pages/FosterApplications'
 import Messages from './pages/Messages'
 import Admin from './pages/Admin'
+import AdminApplications from './pages/AdminApplications'
 import AdminFoundation from './pages/AdminFoundation'
 import AdminConversation from './pages/AdminConversation'
 import Home from './pages/Home'
@@ -23,6 +25,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="login" element={<Login />} />
+          <Route path="postular" element={<ApplyFoundation />} />
           <Route element={<RequireAuth roles={['foundation', 'admin']} />}>
             <Route element={<Layout />}>
               <Route index element={<Home />} />
@@ -37,6 +40,7 @@ export default function App() {
               <Route path="mensajes/:id" element={<Messages />} />
               <Route path="admin" element={<RequireRole role="admin" />}>
                 <Route index element={<Admin />} />
+                <Route path="postulaciones" element={<AdminApplications />} />
                 <Route path="fundaciones/:id" element={<AdminFoundation />} />
                 <Route path="conversaciones/:id" element={<AdminConversation />} />
               </Route>

@@ -26,6 +26,30 @@ export type AdminConversationDetail = {
   messages: AdminMessage[]; truncated: boolean
 }
 
+export type FoundationApplicationStatus = 'pending' | 'approved' | 'rejected'
+export type FoundationApplication = {
+  id: number; foundation_name: string; rut: string; contact_name: string; contact_email: string; contact_phone: string
+  commune: string; address: string; website: string | null; description: string
+  status: FoundationApplicationStatus; rejection_reason: string | null; decided_at: string | null; created_at: string
+}
+
+export async function fetchFoundationApplications(status: FoundationApplicationStatus | '', signal?: AbortSignal): Promise<FoundationApplication[]> {
+  const params = status ? { status } : undefined
+  return (await api.get<FoundationApplication[]>('/admin/foundation-applications', { params, signal })).data
+}
+
+export async function fetchFoundationApplication(id: number, signal?: AbortSignal): Promise<FoundationApplication> {
+  return (await api.get<FoundationApplication>(`/admin/foundation-applications/${id}`, { signal })).data
+}
+
+export async function approveFoundationApplication(id: number): Promise<FoundationApplication> {
+  return (await api.post<FoundationApplication>(`/admin/foundation-applications/${id}/approve`)).data
+}
+
+export async function rejectFoundationApplication(id: number, reason: string): Promise<FoundationApplication> {
+  return (await api.post<FoundationApplication>(`/admin/foundation-applications/${id}/reject`, { reason })).data
+}
+
 export const PAGE_SIZE = 10
 
 export async function fetchAdminFoundations(search: string, page: number, signal?: AbortSignal): Promise<AdminFoundationPage> {
