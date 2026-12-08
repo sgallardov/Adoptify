@@ -14,6 +14,7 @@ import FosterApplications from './pages/FosterApplications'
 import Messages from './pages/Messages'
 import Admin from './pages/Admin'
 import AdminApplications from './pages/AdminApplications'
+import AdminAccounts from './pages/AdminAccounts'
 import AdminFoundation from './pages/AdminFoundation'
 import AdminConversation from './pages/AdminConversation'
 import Home from './pages/Home'
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="admin" element={<RequireRole role="admin" />}>
                 <Route index element={<Admin />} />
                 <Route path="postulaciones" element={<AdminApplications />} />
+                <Route path="cuentas" element={<AdminAccounts />} />
                 <Route path="fundaciones/:id" element={<AdminFoundation />} />
                 <Route path="conversaciones/:id" element={<AdminConversation />} />
               </Route>

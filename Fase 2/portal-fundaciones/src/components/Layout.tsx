@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import Brand from './Brand'
 import ThemeToggle from './ThemeToggle'
-import { ChevronRight, FileText, Heart, House, HousePlus, LogOut, Menu, MessageCircle, PawPrint, ShieldCheck, Siren, Users, X } from 'lucide-react'
+import { ChevronRight, FileText, Heart, House, HousePlus, LogOut, Menu, MessageCircle, PawPrint, ShieldCheck, Siren, UserCog, Users, X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useUnreadMessages } from '../hooks/useUnreadMessages'
 import UnreadBadge from './UnreadBadge'
@@ -20,6 +20,7 @@ const navigation = [
 const adminNavigation = [
   { to: '/admin', label: 'Administración', icon: ShieldCheck },
   { to: '/admin/postulaciones', label: 'Postulaciones', icon: FileText },
+  { to: '/admin/cuentas', label: 'Cuentas', icon: UserCog },
   { to: '/reportes', label: 'Mapa y reportes', icon: Siren },
 ]
 
