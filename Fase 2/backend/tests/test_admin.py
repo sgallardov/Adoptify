@@ -11,12 +11,14 @@ from app.models.animal import Animal
 from app.models.conversation import Conversation, Message
 from app.models.foundation import Foundation
 from app.models.user import User
+from app.core.rut import rut_check_digit
 
 PASSWORD = "ClaveSegura123!"
 
 
 def unique_rut() -> str:
-    return f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    body = str(random.randint(30_000_000, 99_999_999))
+    return f"{body}-{rut_check_digit(body)}"
 
 
 @pytest.fixture

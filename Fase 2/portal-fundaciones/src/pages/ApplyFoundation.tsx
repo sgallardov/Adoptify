@@ -6,6 +6,7 @@ import ThemeToggle from '../components/ThemeToggle'
 import Feedback from '../components/Feedback'
 import { errorMessage } from '../services/api'
 import { applyFoundation } from '../services/foundationApplications'
+import { rutError } from '../services/rut'
 import type { FoundationApplicationInput } from '../services/foundationApplications'
 
 const inputClass = 'mt-2 w-full rounded-xl border border-base-200 bg-surface px-4 py-3 text-sm placeholder:text-base-400 hover:border-base-300'
@@ -28,6 +29,11 @@ export default function ApplyFoundation() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const invalidRut = rutError(form.rut)
+    if (invalidRut) {
+      setError(invalidRut)
+      return
+    }
     setError(null)
     setSubmitting(true)
     try {
@@ -63,7 +69,7 @@ export default function ApplyFoundation() {
                 <input className={inputClass} value={form.foundation_name} onChange={e => update('foundation_name', e.target.value)} required maxLength={255} />
               </label>
               <label className={labelClass}>RUT de la fundación
-                <input className={inputClass} value={form.rut} onChange={e => update('rut', e.target.value)} required placeholder="76.123.456-7" />
+                <input className={inputClass} value={form.rut} onChange={e => update('rut', e.target.value)} required placeholder="76.123.456-0" />
               </label>
               <div className="grid gap-5 sm:grid-cols-2">
                 <label className={labelClass}>Nombre del responsable

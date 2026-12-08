@@ -7,6 +7,7 @@ import '../../shared/widgets/message_box.dart';
 import 'auth_controller.dart';
 import 'auth_service.dart';
 import 'password_strength.dart';
+import 'rut.dart';
 import 'verification_code.dart';
 
 // Inicio de sesión único: adoptantes y fundaciones entran por el mismo formulario.
@@ -227,7 +228,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               label: 'RUT',
                               controller: _rut,
                               hint: '12.345.678-5',
-                              validator: (value) => (value ?? '').trim().isEmpty ? 'Ingresa tu RUT' : null,
+                              validator: validateRut,
                             ),
                             const SizedBox(height: AdoptifySpacing.lg),
                           ],
