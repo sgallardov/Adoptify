@@ -107,6 +107,24 @@ DEMO_FOUNDATIONS = [
             ("Miel", "gato", 11, "pequeño", "https://images.unsplash.com/photo-1513360371669-4adf3dd7dff8"),
         ],
     },
+    # HU-AS: fundación de demo en San Carlos de Apoquindo (Las Condes)
+    {
+        "name": "Patitas de Apoquindo",
+        "rut": "76.500.107-2",
+        "email": "demo.patitas-apoquindo@adoptify.cl",
+        "phone": "+56933001128",
+        "commune": "Las Condes",
+        "city": "Santiago",
+        "description": "Voluntariado de San Carlos de Apoquindo que rescata perros y gatos del sector oriente y los acompaña hasta encontrar familia.",
+        "verified": True,
+        "point": "POINT(-70.5050 -33.3960)",
+        # Sin foto: las fotos reales se suben desde el portal con la cuenta de la fundación
+        "animals": [
+            ("Maní", "perro", 24, "grande", None),
+            ("Pancho", "perro", 4, "pequeño", None),
+            ("Coco", "perro", 3, "pequeño", None),
+        ],
+    },
 ]
 
 
