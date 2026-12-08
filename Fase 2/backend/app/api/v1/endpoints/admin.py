@@ -3,28 +3,36 @@
 Todos los endpoints dependen de `require_admin`, así que un adoptante o una fundación recibe 403
 antes de validar nada más. Leer los mensajes de una conversación deja un registro de auditoría.
 """
+import secrets
+import string
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.auth import get_current_user
+from app.core.security import hash_password
 from app.db.database import get_db
 from app.models.admin_audit import AdminAuditLog
 from app.models.adoption_application import AdoptionApplication
 from app.models.animal import Animal
 from app.models.conversation import Conversation, Message
 from app.models.foundation import Foundation
+from app.models.foundation_application import FoundationApplication
 from app.models.user import User
 from app.schemas.admin import (
     AdminConversationDetail, AdminConversationOut, AdminFoundationOut, AdminFoundationPage, AdminMessageOut,
 )
 from app.schemas.animal import AnimalResponse
+from app.schemas.foundation_application import FoundationApplicationDecision, FoundationApplicationOut
+from app.services.email import EmailError, send_foundation_application_approved, send_foundation_application_rejected
 
 MESSAGES_LIMIT = 500
 NOT_FOUND_FOUNDATION = "Fundación no encontrada."
 NOT_FOUND_CONVERSATION = "Conversación no encontrada."
+NOT_FOUND_APPLICATION = "Postulación no encontrada."
 DB_ERROR = "No pudimos cargar la información. Inténtalo nuevamente."
 
 
@@ -184,3 +192,158 @@ async def read_conversation(
             for m in messages
         ],
     )
+
+
+# --- Postulaciones de fundaciones nuevas (HU-AR) ---
+
+def _generate_password() -> str:
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(12)) + "!1"
+
+
+async def _application_or_404(db: AsyncSession, application_id: int) -> FoundationApplication:
+    application = await db.get(FoundationApplication, application_id)
+    if application is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_APPLICATION)
+    return application
+
+
+@router.get(
+    "/foundation-applications",
+    response_model=list[FoundationApplicationOut],
+    summary="Postulaciones de fundaciones nuevas",
+    description="`status` filtra por estado; sin filtro, primero las pendientes y luego el resto, de la más nueva a la más antigua.",
+)
+async def list_foundation_applications(
+    status_filter: str | None = Query(None, alias="status", description="pending, approved o rejected"),
+    db: AsyncSession = Depends(get_db),
+):
+    condition = [FoundationApplication.status == status_filter] if status_filter else []
+    pending_first = case((FoundationApplication.status == "pending", 0), else_=1)
+    try:
+        rows = await db.execute(
+            select(FoundationApplication)
+            .where(*condition)
+            .order_by(pending_first, FoundationApplication.created_at.desc())
+        )
+    except SQLAlchemyError:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=DB_ERROR)
+    return rows.scalars().all()
+
+
+@router.get(
+    "/foundation-applications/{application_id}",
+    response_model=FoundationApplicationOut,
+    summary="Detalle de una postulación",
+)
+async def get_foundation_application(application_id: int, db: AsyncSession = Depends(get_db)):
+    try:
+        return await _application_or_404(db, application_id)
+    except SQLAlchemyError:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=DB_ERROR)
+
+
+@router.post(
+    "/foundation-applications/{application_id}/approve",
+    response_model=FoundationApplicationOut,
+    summary="Aprobar una postulación: crea la fundación y su cuenta, y avisa por correo",
+    responses={
+        409: {"description": "La postulación ya fue resuelta, o el RUT o el correo ya están en uso"},
+        503: {"description": "No se pudo guardar o no se pudo enviar el correo de aviso"},
+    },
+)
+async def approve_foundation_application(application_id: int, db: AsyncSession = Depends(get_db)):
+    try:
+        application = await _application_or_404(db, application_id)
+        if application.status != "pending":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Esta postulación ya fue resuelta.")
+
+        in_use = (
+            await db.execute(
+                select(Foundation).where((Foundation.rut == application.rut) | (Foundation.email == application.contact_email))
+            )
+        ).scalar_one_or_none()
+        if in_use is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Ya existe una fundación con ese RUT o ese correo.")
+        existing_user = (await db.execute(select(User).where(User.email == application.contact_email))).scalar_one_or_none()
+        if existing_user is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Ya existe una cuenta con ese correo.")
+
+        foundation = Foundation(
+            name=application.foundation_name,
+            rut=application.rut,
+            email=application.contact_email,
+            phone=application.contact_phone,
+            address=application.address,
+            commune=application.commune,
+            description=application.description,
+        )
+        db.add(foundation)
+        await db.flush()
+
+        temporary_password = _generate_password()
+        db.add(User(
+            email=application.contact_email,
+            rut=application.rut,
+            hashed_password=hash_password(temporary_password),
+            full_name=application.contact_name,
+            role="foundation",
+            foundation_id=foundation.id,
+            preferences={},
+        ))
+
+        application.status = "approved"
+        application.decided_at = func.now()
+        application.created_foundation_id = foundation.id
+        await db.commit()
+    except HTTPException:
+        raise
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Ya existe una fundación o una cuenta con ese RUT o ese correo.")
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=DB_ERROR)
+
+    try:
+        await send_foundation_application_approved(application.contact_email, application.foundation_name, temporary_password)
+    except EmailError:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La fundación se creó, pero no se pudo enviar el correo de aviso. Avísale manualmente.",
+        )
+    await db.refresh(application)
+    return application
+
+
+@router.post(
+    "/foundation-applications/{application_id}/reject",
+    response_model=FoundationApplicationOut,
+    summary="Rechazar una postulación, con motivo",
+    responses={409: {"description": "La postulación ya fue resuelta"}},
+)
+async def reject_foundation_application(
+    application_id: int,
+    payload: FoundationApplicationDecision,
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        application = await _application_or_404(db, application_id)
+        if application.status != "pending":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Esta postulación ya fue resuelta.")
+        application.status = "rejected"
+        application.rejection_reason = payload.reason
+        application.decided_at = func.now()
+        await db.commit()
+    except HTTPException:
+        raise
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=DB_ERROR)
+
+    try:
+        await send_foundation_application_rejected(application.contact_email, application.foundation_name, payload.reason)
+    except EmailError:
+        pass
+    await db.refresh(application)
+    return application

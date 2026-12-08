@@ -12,5 +12,6 @@ from app.models.foster_application import FosterApplication
 from app.models.conversation import Conversation, ConversationRead, Message
 from app.models.adoption_form import AdoptionFormQuestion, AdoptionFormRequest
 from app.models.admin_audit import AdminAuditLog
+from app.models.foundation_application import FoundationApplication
 
-__all__ = ["User", "Foundation", "Animal", "AbandonedDogReport", "ReportComment", "ReportLike", "AnimalFavorite", "VeterinaryClinic", "FoundationMember", "LoginChallenge", "AdoptionApplication", "FosterApplication", "Conversation", "ConversationRead", "Message", "AdoptionFormQuestion", "AdoptionFormRequest", "AdminAuditLog"]
+__all__ = ["User", "Foundation", "Animal", "AbandonedDogReport", "ReportComment", "ReportLike", "AnimalFavorite", "VeterinaryClinic", "FoundationMember", "LoginChallenge", "AdoptionApplication", "FosterApplication", "Conversation", "ConversationRead", "Message", "AdoptionFormQuestion", "AdoptionFormRequest", "AdminAuditLog", "FoundationApplication"]
