@@ -12,6 +12,7 @@ from app.models.animal import Animal
 from app.models.animal_favorite import AnimalFavorite
 from app.models.foundation import Foundation
 from app.models.user import User
+from app.core.rut import rut_check_digit
 
 PASSWORD = "ClaveSegura123!"
 NEW_ANIMAL = {
@@ -29,7 +30,8 @@ NEW_ANIMAL = {
 
 
 def unique_rut() -> str:
-    return f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    body = str(random.randint(30_000_000, 99_999_999))
+    return f"{body}-{rut_check_digit(body)}"
 
 
 async def login_headers(client: AsyncClient, email: str, account_type: str) -> dict:

@@ -11,6 +11,7 @@ from app.core.security import hash_password
 from app.models.foster_application import FosterApplication
 from app.models.foundation import Foundation
 from app.models.user import User
+from tests.test_login import unique_rut
 
 PASSWORD = "ClaveSegura123!"
 URL = "/api/v1/foster-applications"
@@ -47,7 +48,7 @@ async def accounts(async_client: AsyncClient, db_session: AsyncSession):
     def user(label: str, role: str) -> User:
         return User(
             email=f"test_hogar_{label}_{tag}@adoptify.cl",
-            rut=f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}",
+            rut=unique_rut(),
             hashed_password=hash_password(PASSWORD), full_name=f"Test {label}", role=role, preferences={},
         )
 
@@ -195,7 +196,7 @@ async def foundations_world(async_client: AsyncClient, db_session: AsyncSession)
     def user(label: str, role: str, foundation_id: int | None = None) -> User:
         return User(
             email=f"test_hogar_{label}_{tag}@adoptify.cl",
-            rut=f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}",
+            rut=unique_rut(),
             hashed_password=hash_password(PASSWORD), full_name=f"Test {label}", role=role,
             foundation_id=foundation_id, preferences={},
         )

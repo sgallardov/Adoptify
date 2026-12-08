@@ -1,5 +1,4 @@
 """Fotos privadas en Supabase Storage: solo usuarios con sesión reciben enlaces para verlas."""
-import random
 import uuid
 
 import pytest
@@ -11,6 +10,7 @@ from app.core.config import settings
 from app.models.report import AbandonedDogReport
 from app.models.user import User
 from app.services import storage
+from tests.test_login import unique_rut
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 BASE = "https://abc.supabase.co"
@@ -52,7 +52,7 @@ def bucket(monkeypatch):
 async def auth_headers(async_client: AsyncClient, db_session: AsyncSession):
     """Usuario con sesión; al terminar se borran sus reportes y su cuenta."""
     email = f"foto_{uuid.uuid4().hex[:10]}@adoptify.cl"
-    rut = f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    rut = unique_rut()
     await async_client.post(
         "/api/v1/auth/register",
         json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Foto"},

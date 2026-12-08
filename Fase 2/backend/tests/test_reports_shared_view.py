@@ -18,6 +18,7 @@ from app.core.security import hash_password
 from app.models.foundation import Foundation
 from app.models.report import AbandonedDogReport
 from app.models.user import User
+from tests.test_login import unique_rut
 
 # Sede de la fundación de prueba, en Coyhaique: lejos del seed y de las demás pruebas de cercanía
 SEDE = {"lat": -45.5712, "lng": -72.0685}
@@ -41,7 +42,7 @@ async def shared_world(async_client: AsyncClient, db_session: AsyncSession):
     await db_session.flush()
     user = User(
         email=f"fundacion_z_{tag}@test.cl",
-        rut=f"{random.randint(30_000_000, 99_999_999)}-8",
+        rut=unique_rut(),
         hashed_password=hash_password(password),
         full_name="Fundación Compartida",
         role="foundation",
