@@ -334,6 +334,13 @@ Todas las respuestas de error llegan en español (`core/errors.py`), sin cambiar
   | `fundacion@adoptify.cl` | `20123456-3` | `Fundacion2026` | `foundation` | App y portal |
   | `admin@adoptify.cl` | `11111111-1` | `Admin2026` | `admin` | App y portal |
 
+* **Fundaciones de demo:** `docker compose exec backend python -m app.db.seed_demo_foundations` carga fundaciones y animales de ejemplo sin duplicar (en la BD compartida exige `--allow-shared`). Ojo: vuelve a crear los animales de demo que se hayan borrado. Las fundaciones no traen cuenta; se crea con `app.db.create_user --role foundation --foundation-id <id>`.
+  Cuenta de la fundación de demo de San Carlos de Apoquindo (HU-AS), creada en la BD compartida; las fotos de sus animales se subieron desde el portal:
+
+  | Correo | RUT | Contraseña | Rol | Dónde entra |
+  | --- | --- | --- | --- | --- |
+  | `demo.patitas-apoquindo@adoptify.cl` | `76.500.107-2` | Pedirla al equipo (no se publica: la cuenta está en la BD compartida) | `foundation` | App y portal |
+
 ### Limpiar los datos de prueba
 
 `app/db/cleanup_demo.py` borra **todas** las mascotas, **todos** los reportes del mapa y **todos** los chats, para
