@@ -19,13 +19,15 @@ from app.models.report import AbandonedDogReport
 from app.models.report_social import ReportComment
 from app.models.user import User
 from app.services import storage
+from app.core.rut import rut_check_digit
 
 URL = "/api/v1/users/me"
 PASSWORD = "ClaveSegura123!"
 
 
 def unique_rut() -> str:
-    return f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    body = str(random.randint(30_000_000, 99_999_999))
+    return f"{body}-{rut_check_digit(body)}"
 
 
 async def login(client: AsyncClient, email: str) -> dict:

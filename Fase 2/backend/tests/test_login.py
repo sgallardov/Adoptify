@@ -7,6 +7,7 @@ from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
+from app.core.rut import rut_check_digit
 
 
 def unique_email() -> str:
@@ -16,7 +17,8 @@ def unique_email() -> str:
 
 def unique_rut() -> str:
     """Genera un RUT con formato válido y muy probablemente único (los usuarios no pueden repetir RUT)."""
-    return f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    body = str(random.randint(30_000_000, 99_999_999))
+    return f"{body}-{rut_check_digit(body)}"
 
 
 @pytest.fixture

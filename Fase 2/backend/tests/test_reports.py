@@ -1,4 +1,3 @@
-import random
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -11,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.report import AbandonedDogReport
 from app.models.user import User
+from tests.test_login import unique_rut
 
 # Punto de búsqueda en Coyhaique: lejos de los datos del seed y de las pruebas de animales cercanos
 ORIGIN = {"lat": -45.5712, "lng": -72.0685}
@@ -20,7 +20,7 @@ ORIGIN = {"lat": -45.5712, "lng": -72.0685}
 async def auth_headers(async_client: AsyncClient, db_session: AsyncSession):
     """Registra un usuario, inicia sesión y elimina al usuario (y sus reportes) al terminar."""
     email = f"reporte_{uuid.uuid4().hex[:10]}@adoptify.cl"
-    rut = f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    rut = unique_rut()
     await async_client.post(
         "/api/v1/auth/register",
         json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Reporte"},

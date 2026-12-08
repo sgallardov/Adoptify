@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import rut_crypto
 from app.core.config import settings
 from app.models.user import User
+from app.core.rut import rut_check_digit
 
 
 def unique_email() -> str:
@@ -17,7 +18,8 @@ def unique_email() -> str:
 
 
 def unique_rut() -> str:
-    return f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    body = str(random.randint(30_000_000, 99_999_999))
+    return f"{body}-{rut_check_digit(body)}"
 
 
 def with_dots(rut: str) -> str:
@@ -96,7 +98,7 @@ def test_encryption_is_not_deterministic_but_the_hash_is():
     rut = "12345678-5"
     assert rut_crypto.encrypt_rut(rut) != rut_crypto.encrypt_rut(rut)
     assert rut_crypto.hash_rut(rut) == rut_crypto.hash_rut("12.345.678-5")
-    assert rut_crypto.decrypt_rut(rut_crypto.encrypt_rut("12.345.678-k")) == "12345678-K"
+    assert rut_crypto.decrypt_rut(rut_crypto.encrypt_rut("6.000.000-k")) == "6000000-K"
 
 
 def test_shared_database_refuses_the_development_keys(monkeypatch):

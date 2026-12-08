@@ -13,6 +13,7 @@ from app.models.user import User
 from app.schemas.adoption_profile import AdoptionProfile
 from app.services.adoption_profile import to_preferences
 from app.services.match import calculate_match_score
+from tests.test_login import unique_rut
 
 FORM = {
     "housing_type": "departamento",
@@ -58,7 +59,7 @@ def test_match_accepts_lists_of_preferences():
 @pytest.fixture
 async def adopter_headers(async_client: AsyncClient, db_session: AsyncSession):
     email = f"perfil_{uuid.uuid4().hex[:10]}@adoptify.cl"
-    rut = f"{random.randint(30_000_000, 99_999_999)}-{random.choice('0123456789K')}"
+    rut = unique_rut()
     await async_client.post(
         "/api/v1/auth/register",
         json={"email": email, "rut": rut, "password": "ClaveSegura123!", "full_name": "Usuario Perfil"},
