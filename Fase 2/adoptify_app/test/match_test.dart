@@ -78,6 +78,49 @@ void main() {
     expect(find.text('Marcaste 1 como favorita. Descartaste 1.'), findsOneWidget);
   });
 
+  testWidgets('al deslizar se ve detrás la siguiente mascota difuminada y al soltar del todo queda nítida', (tester) async {
+    final api = FakeApi()
+      ..adoptionProfile = {
+        'housing_type': 'departamento',
+        'has_kids': 'no',
+        'has_pets': 'no',
+        'hours_alone': '2_5',
+        'wanted_species': ['perro'],
+        'wanted_sizes': ['mediano'],
+        'wanted_ages': <String>[],
+        'accepts_follow_up': true,
+      };
+    await openMatch(tester, api);
+    final blur = find.byKey(const ValueKey('next-card-blur'));
+    double sigma() => (tester.widget<ImageFiltered>(blur).imageFilter as dynamic).sigmaX as double;
+
+    // Quieta: la siguiente (Thor) no se ve
+    expect(find.text('Luna'), findsOneWidget);
+    expect(find.text('Thor'), findsNothing);
+
+    // A mitad del gesto: Thor aparece detrás, difuminado
+    final gesture = await tester.startGesture(tester.getCenter(find.text('Luna')));
+    await gesture.moveBy(const Offset(60, 0));
+    await tester.pump();
+    expect(find.text('Thor'), findsOneWidget);
+    final halfway = sigma();
+    expect(halfway, greaterThan(0));
+
+    // Más lejos, menos difuminado
+    await gesture.moveBy(const Offset(80, 0));
+    await tester.pump();
+    expect(sigma(), lessThan(halfway));
+
+    // Al soltar del todo, Thor pasa a ser la tarjeta actual, sin difuminar
+    await gesture.moveBy(const Offset(400, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Luna'), findsNothing);
+    expect(find.text('Thor'), findsOneWidget);
+    expect(blur, findsNothing); // Thor es la última: no queda nada detrás
+    expect(api.favorites, contains(luna['id'])); // deslizar a la derecha es "me gusta"
+  });
+
   testWidgets('el corazón guarda el favorito y se ve en Mis favoritos, donde se puede quitar', (tester) async {
     final api = FakeApi()
       ..adoptionProfile = {
