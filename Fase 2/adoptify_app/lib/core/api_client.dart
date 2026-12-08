@@ -46,7 +46,8 @@ class ApiClient {
 
   Future<dynamic> patch(String path, Map<String, dynamic> body) => _send('PATCH', path, body: body);
 
-  Future<dynamic> delete(String path) => _send('DELETE', path);
+  // Con cuerpo solo cuando la API lo pide (eliminar la cuenta lleva la contraseña)
+  Future<dynamic> delete(String path, [Map<String, dynamic>? body]) => _send('DELETE', path, body: body);
 
   // Envía un archivo como multipart/form-data en el campo 'file' (POST /uploads)
   Future<dynamic> upload(String path, List<int> bytes, String filename) {

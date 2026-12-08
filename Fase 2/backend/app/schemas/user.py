@@ -173,6 +173,11 @@ class ResendCodeRequest(BaseModel):
     challenge_id: str = Field(..., max_length=36)
 
 
+class AccountDeleteRequest(BaseModel):
+    """Eliminar la cuenta pide la contraseña actual, para confirmar que es la misma persona."""
+    password: str = Field(..., min_length=1, max_length=200)
+
+
 class TwoFactorDisableRequest(BaseModel):
     """Desactivar la verificación en dos pasos pide la contraseña actual."""
     password: str

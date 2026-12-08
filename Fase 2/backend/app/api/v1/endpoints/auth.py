@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.rut_crypto import hash_rut
-from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
+from app.core.security import create_access_token, decode_access_claims, hash_password, verify_password
 from app.db.database import get_db
 from app.models.login_challenge import LoginChallenge
 from app.models.user import User
@@ -35,6 +35,21 @@ ACCOUNT_TYPE_ROLES = {
 }
 
 
+async def _user_from_token(db: AsyncSession, token: str) -> User | None:
+    """Dueño del token, o None si el token no es válido, expiró o la cuenta ya no existe.
+
+    Si el token trae "uid" y no coincide, es de una cuenta eliminada cuyo correo se volvió a registrar:
+    no da acceso a la cuenta nueva. Los tokens anteriores a este claim (sin "uid") siguen sirviendo hasta vencer.
+    """
+    claims = decode_access_claims(token)
+    if not claims or not claims.get("sub"):
+        return None
+    user = (await db.execute(select(User).where(User.email == claims["sub"]))).scalar_one_or_none()
+    if user is None or claims.get("uid", user.id) != user.id:
+        return None
+    return user
+
+
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
@@ -43,12 +58,7 @@ async def get_current_user(
     Dependencia que identifica al usuario a partir del token Bearer.
     Retorna 401 si el token falta, es inválido, expiró o el usuario ya no existe.
     """
-    email = decode_access_token(credentials.credentials)
-    if email is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido o expirado")
-
-    result = await db.execute(select(User).where(User.email == email))
-    user = result.scalar_one_or_none()
+    user = await _user_from_token(db, credentials.credentials)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido o expirado")
     return user
@@ -64,11 +74,7 @@ async def get_optional_user(
     """
     if credentials is None:
         return None
-    email = decode_access_token(credentials.credentials)
-    if email is None:
-        return None
-    result = await db.execute(select(User).where(User.email == email))
-    return result.scalar_one_or_none()
+    return await _user_from_token(db, credentials.credentials)
 
 
 @router.post(
@@ -144,7 +150,7 @@ async def login(payload: LoginRequest, response: Response, db: AsyncSession = De
         response.status_code = status.HTTP_202_ACCEPTED
         return ChallengeResponse(**two_factor.challenge_info(challenge, user.email))
 
-    return TokenResponse(access_token=create_access_token(user.email), role=user.role)
+    return TokenResponse(access_token=create_access_token(user.email, user.id), role=user.role)
 
 
 @router.post(
@@ -160,7 +166,7 @@ async def login(payload: LoginRequest, response: Response, db: AsyncSession = De
 )
 async def verify_login_code(payload: VerifyCodeRequest, db: AsyncSession = Depends(get_db)):
     user = await two_factor.verify_code(db, payload.challenge_id, payload.code, "login")
-    return TokenResponse(access_token=create_access_token(user.email), role=user.role)
+    return TokenResponse(access_token=create_access_token(user.email, user.id), role=user.role)
 
 
 @router.post(

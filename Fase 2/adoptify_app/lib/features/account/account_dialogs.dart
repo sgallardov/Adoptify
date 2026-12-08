@@ -41,6 +41,17 @@ Future<void> showChangePasswordDialog(BuildContext context) async {
   }
 }
 
+// Eliminar la cuenta: explica qué se borra y pide la contraseña. Al confirmar, la sesión se cierra
+// y el router lleva al login.
+Future<void> showDeleteAccountDialog(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final auth = AuthScope.of(context);
+  final deleted = await showDialog<bool>(context: context, builder: (_) => const _DeleteAccountDialog());
+  if (deleted != true) return;
+  await auth.signOut();
+  messenger.showSnackBar(const SnackBar(content: Text('Eliminamos tu cuenta y tus datos.')));
+}
+
 class _EditProfileDialog extends StatefulWidget {
   const _EditProfileDialog();
 
@@ -227,6 +238,105 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       actions: [
         TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
         FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Cambiando…' : 'Cambiar')),
+      ],
+    );
+  }
+}
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _form = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  bool _visible = false;
+  bool _deleting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (!_form.currentState!.validate() || _deleting) return;
+    final auth = AuthScope.of(context);
+    setState(() {
+      _deleting = true;
+      _error = null;
+    });
+    try {
+      await auth.service.deleteAccount(_password.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      // Una contraseña mal escrita llega como 400: la sesión no se cierra y se puede reintentar
+      setState(() {
+        _deleting = false;
+        _error = errorMessage(error, 'No pudimos eliminar tu cuenta. Inténtalo nuevamente.');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final textTheme = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: const Text('¿Eliminar tu cuenta?', textAlign: TextAlign.center),
+      content: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Se borran para siempre tus datos personales, tus postulaciones, tus conversaciones con fundaciones, '
+                'tus favoritos, tu postulación como hogar temporal, los reportes que publicaste y tus comentarios.',
+                style: textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AdoptifySpacing.sm),
+              Text(
+                'No se puede deshacer. Podrás crear una cuenta nueva con el mismo correo.',
+                style: textTheme.bodyMedium?.copyWith(color: colors.reportText, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: AdoptifySpacing.lg),
+              TextFormField(
+                key: const ValueKey('delete-account-password'),
+                controller: _password,
+                autofocus: true,
+                enabled: !_deleting,
+                obscureText: !_visible,
+                autofillHints: const [AutofillHints.password],
+                decoration: InputDecoration(
+                  labelText: 'Tu contraseña',
+                  suffixIcon: IconButton(
+                    tooltip: _visible ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                    icon: Icon(_visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                    onPressed: () => setState(() => _visible = !_visible),
+                  ),
+                ),
+                validator: (value) => (value ?? '').isEmpty ? 'Escribe tu contraseña para confirmar.' : null,
+                onFieldSubmitted: (_) => _delete(),
+              ),
+              if (_error != null) _DialogError(message: _error!),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _deleting ? null : () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: _deleting ? null : _delete,
+          style: FilledButton.styleFrom(backgroundColor: colors.reportStrong, foregroundColor: colors.onAccent),
+          child: Text(_deleting ? 'Eliminando…' : 'Eliminar cuenta'),
+        ),
       ],
     );
   }

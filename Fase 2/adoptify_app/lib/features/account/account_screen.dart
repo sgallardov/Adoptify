@@ -155,6 +155,17 @@ class _Profile extends StatelessWidget {
                 minimumSize: const Size.fromHeight(48),
               ),
             ),
+            // Separada del resto y en color de alerta: borra la cuenta para siempre
+            const SizedBox(height: AdoptifySpacing.xxl),
+            TextButton.icon(
+              onPressed: () => showDeleteAccountDialog(context),
+              icon: const Icon(Icons.delete_forever_outlined, size: 20),
+              label: const Text('Eliminar cuenta'),
+              style: TextButton.styleFrom(
+                foregroundColor: context.colors.reportText,
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
           ],
         ),
       ),

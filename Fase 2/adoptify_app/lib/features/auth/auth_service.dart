@@ -122,4 +122,9 @@ class AuthService {
   Future<void> changePassword(String currentPassword, String newPassword) async {
     await _api.post('/auth/change-password', {'current_password': currentPassword, 'new_password': newPassword});
   }
+
+  // Borrado definitivo de la cuenta y de todo lo suyo. Contraseña incorrecta: 400, la sesión sigue abierta
+  Future<void> deleteAccount(String password) async {
+    await _api.delete('/users/me', {'password': password});
+  }
 }
