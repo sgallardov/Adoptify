@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react'
+import { Navigation } from 'lucide-react'
 import { MapContainer, Marker, Popup, TileLayer, useMapEvents } from 'react-leaflet'
 import { clinicIcon, OSM_ATTRIBUTION, OSM_TILES, PET_Z_OFFSET, reportIcon, SANTIAGO, VET_MIN_ZOOM } from './mapTiles'
 import type { LatLng } from './mapTiles'
 import { fetchVeterinaries } from '../services/veterinaries'
 import type { Veterinary } from '../services/veterinaries'
+import { directionsUrl } from '../services/directions'
 import { reportStatusLabels } from '../services/reports'
 import type { Report } from '../services/reports'
 import Feedback from './Feedback'
 
 const MAX_POPUP_DESCRIPTION = 140
 const INITIAL_ZOOM = 11
+
+// "Cómo llegar" dentro de un popup: abre la ruta en Google Maps en otra pestaña, como en la app
+function DirectionsLink({ latitude, longitude, place }: { latitude: number, longitude: number, place: string }) {
+  return <a href={directionsUrl(latitude, longitude)} target="_blank" rel="noopener noreferrer" className="map-link mt-2 inline-flex items-center gap-1"
+    aria-label={`Cómo llegar a ${place} (abre Google Maps en otra pestaña)`}>
+    <Navigation size={14} aria-hidden="true" />Cómo llegar
+  </a>
+}
 
 function shorten(text: string) {
   return text.length > MAX_POPUP_DESCRIPTION ? `${text.slice(0, MAX_POPUP_DESCRIPTION - 1).trimEnd()}…` : text
@@ -60,6 +70,7 @@ export default function ReportsMap({ reports, center = SANTIAGO, onShowReport }:
         <Popup><strong>{clinic.name}</strong><br />{[clinic.address, clinic.commune].filter(Boolean).join(', ') || 'Dirección no informada'}
           {clinic.phone && <><br /><a href={`tel:${clinic.phone.replaceAll(' ', '')}`}>{clinic.phone}</a></>}
           {clinic.emergency && <><br /><span>Atención de urgencias</span></>}
+          <br /><DirectionsLink latitude={clinic.latitude} longitude={clinic.longitude} place={clinic.name} />
         </Popup>
       </Marker>)}
       {/* Los reportes van encima de las veterinarias (HU-Q), como en la app */}
@@ -71,7 +82,10 @@ export default function ReportsMap({ reports, center = SANTIAGO, onShowReport }:
           <br /><span>#{report.id} · {reportStatusLabels[report.status]}</span>
           {report.foundation_name && <><br /><span>Caso tomado por {report.foundation_name}</span></>}
           <br /><span>{shorten(report.description)}</span>
-          <br /><button type="button" onClick={() => onShowReport(report.id)} className="mt-2 font-semibold text-brand-700 hover:underline">Ver reporte</button>
+          <br /><span className="mt-2 inline-flex flex-wrap items-center gap-x-4">
+            <button type="button" onClick={() => onShowReport(report.id)} className="mt-2 font-semibold text-brand-700 hover:underline">Ver reporte</button>
+            <DirectionsLink latitude={report.latitude} longitude={report.longitude} place={`el reporte #${report.id}`} />
+          </span>
         </Popup>
       </Marker>)}
     </MapContainer>
