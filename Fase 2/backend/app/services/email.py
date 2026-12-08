@@ -91,6 +91,28 @@ async def send_verification_code(to: str, code: str, purpose: str, name: str | N
     await send_email(to, "Tu código de verificación de Adoptify", text, html, images={LOGO_CID: LOGO_PNG})
 
 
+async def send_foundation_application_approved(to: str, foundation_name: str, temporary_password: str) -> None:
+    """Correo al aprobar una postulación de fundación (HU-AR): ya puede entrar al portal con esta contraseña."""
+    text = (
+        f"Hola:\n\nTu postulación para registrar a {foundation_name} en Adoptify fue aprobada.\n\n"
+        f"Ya puedes entrar al portal de fundaciones con el correo {to} y la contraseña temporal: {temporary_password}\n\n"
+        "Te recomendamos cambiarla desde tu cuenta en cuanto inicies sesión.\n\n"
+        "Adoptify · Rescate y adopción animal. Este es un correo automático, no lo respondas."
+    )
+    await send_email(to, "Tu fundación fue aprobada en Adoptify", text)
+
+
+async def send_foundation_application_rejected(to: str, foundation_name: str, reason: str) -> None:
+    """Correo al rechazar una postulación de fundación (HU-AR), con el motivo."""
+    text = (
+        f"Hola:\n\nRevisamos la postulación para registrar a {foundation_name} en Adoptify y no fue aprobada.\n\n"
+        f"Motivo: {reason}\n\n"
+        "Si crees que es un error o quieres postular de nuevo con otros datos, puedes volver a completar el formulario.\n\n"
+        "Adoptify · Rescate y adopción animal. Este es un correo automático, no lo respondas."
+    )
+    await send_email(to, "Tu postulación a Adoptify no fue aprobada", text)
+
+
 def _code_email_html(*, code: str, title: str, greeting: str, intro: str, warning: str, minutes: int) -> str:
     """Correo con la identidad de la app (mismos colores que app/theme.dart y el portal).
 

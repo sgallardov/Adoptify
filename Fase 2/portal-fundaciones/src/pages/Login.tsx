@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import Brand from '../components/Brand'
 import ThemeToggle from '../components/ThemeToggle'
 import Feedback from '../components/Feedback'
@@ -164,7 +164,7 @@ export default function Login() {
         )}
 
         <p className="mt-6 border-t border-base-100 pt-6 text-center text-sm text-base-500">
-
+          ¿Tu fundación no está en Adoptify? <Link to="/postular" className="font-medium text-brand-600 hover:text-brand-700">Postula aquí</Link>
         </p>
       </section>
     </main>
