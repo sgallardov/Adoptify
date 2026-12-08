@@ -1,8 +1,10 @@
 import { api } from './api'
 import { statuses } from './animalStatus'
 import type { AnimalStatus } from '../data/demo'
+import { cleanReason } from './adminDeletion'
+import type { AccountRole } from './adminDeletion'
 
-// Vista de administración (HU-AD): solo lectura. Nunca llega el RUT: solo si la fundación está verificada.
+// Vista de administración (HU-AD). Nunca llega el RUT: solo si la fundación está verificada.
 export type AdminFoundation = {
   id: number; name: string; commune: string | null; is_verified: boolean
   animals_count: number; applications_count: number; conversations_count: number
@@ -72,6 +74,28 @@ export async function fetchAdminConversations(id: number, signal?: AbortSignal):
 // Pedir los mensajes deja un registro de auditoría en el servidor (quién, cuándo y cuál conversación)
 export async function fetchAdminConversation(id: number, signal?: AbortSignal): Promise<AdminConversationDetail> {
   return (await api.get<AdminConversationDetail>(`/admin/conversations/${id}/messages`, { signal })).data
+}
+
+// Cuentas de la plataforma (sin RUT ni contraseña). is_self: la del administrador que consulta, que no se puede eliminar
+export type AdminUser = {
+  id: number; full_name: string; email: string; role: AccountRole
+  foundation_id: number | null; foundation_name: string | null; created_at: string; is_self: boolean
+}
+export type AdminUserPage = { items: AdminUser[]; total: number; page: number; page_size: number }
+
+export async function fetchAdminUsers(search: string, role: AccountRole | '', page: number, signal?: AbortSignal): Promise<AdminUserPage> {
+  const params = { search: search.trim() || undefined, role: role || undefined, page, page_size: PAGE_SIZE }
+  return (await api.get<AdminUserPage>('/admin/users', { params, signal })).data
+}
+
+// Borrado definitivo, con motivo para la auditoría (misma lógica que cuando la persona elimina su cuenta en la app)
+export async function deleteAdminUser(id: number, reason: string): Promise<void> {
+  await api.delete(`/admin/users/${id}`, { data: { reason: cleanReason(reason) } })
+}
+
+// Borra la fundación y todo lo suyo: cuentas, animales, chats, postulaciones y socios. Sus reportes tomados se liberan.
+export async function deleteAdminFoundation(id: number, reason: string): Promise<void> {
+  await api.delete(`/admin/foundations/${id}`, { data: { reason: cleanReason(reason) } })
 }
 
 export const keepingPlaceLabels = { refugio: 'Refugio', hogar_temporal: 'Hogar temporal' } as const

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { ChevronLeft, ChevronRight, MessageCircle, PawPrint, Search, FileText } from 'lucide-react'
 import { PAGE_SIZE, fetchAdminFoundations } from '../services/admin'
 import { useAdminData } from '../hooks/useAdminData'
@@ -11,6 +11,8 @@ export default function Admin() {
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  // Aviso al volver de eliminar una fundación desde su ficha
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
 
   // La búsqueda espera a que se deje de escribir y vuelve a la primera página
   useEffect(() => {
@@ -25,7 +27,8 @@ export default function Admin() {
 
   return (
     <>
-      <PageHeading eyebrow="Administración" title="Fundaciones" description="Supervisa las fundaciones de la plataforma, sus animales y sus conversaciones. Es una vista de solo lectura." />
+      <PageHeading eyebrow="Administración" title="Fundaciones" description="Supervisa las fundaciones de la plataforma, sus animales y sus conversaciones. Desde la ficha de cada una puedes eliminarla." />
+      {notice && <div className="mb-5"><Feedback kind="success" title={notice} compact /></div>}
       <label className="relative mb-6 block max-w-md">
         <span className="sr-only">Buscar fundación</span>
         <Search aria-hidden="true" size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base-400" />

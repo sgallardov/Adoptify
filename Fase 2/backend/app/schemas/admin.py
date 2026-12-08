@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 
 class AdminFoundationOut(BaseModel):
@@ -50,3 +51,38 @@ class AdminConversationDetail(BaseModel):
     messages: list[AdminMessageOut]
     # True si hay mensajes más antiguos que no caben en la página
     truncated: bool
+
+
+class AdminUserOut(BaseModel):
+    """Cuenta en el listado de administración. Nunca incluye el RUT ni la contraseña."""
+
+    id: int
+    full_name: str
+    email: str
+    role: Literal["adopter", "foundation", "admin"]
+    foundation_id: int | None
+    foundation_name: str | None
+    created_at: datetime
+    # La cuenta del administrador que consulta: no se puede eliminar a sí mismo
+    is_self: bool
+
+
+class AdminUserPage(BaseModel):
+    items: list[AdminUserOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class AdminDeletionRequest(BaseModel):
+    """Eliminar una cuenta o una fundación: el motivo es obligatorio y queda en la auditoría."""
+
+    reason: str = Field(..., max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        clean = " ".join(value.split())
+        if len(clean) < 5:
+            raise ValueError("Escribe un motivo más detallado.")
+        return clean

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { ChevronLeft, ChevronRight, Lock, MapPin } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { ChevronLeft, ChevronRight, Lock, MapPin, Trash2 } from 'lucide-react'
 import {
-  animalStatusLabel, fetchAdminAnimals, fetchAdminConversations, fetchAdminFoundation, formatDateTime, keepingPlaceLabels,
+  animalStatusLabel, deleteAdminFoundation, fetchAdminAnimals, fetchAdminConversations, fetchAdminFoundation, formatDateTime, keepingPlaceLabels,
 } from '../services/admin'
 import type { AdminAnimal, AdminConversation } from '../services/admin'
 import { useAdminData } from '../hooks/useAdminData'
+import ConfirmDeletionDialog from '../components/ConfirmDeletionDialog'
 import Feedback from '../components/Feedback'
 import VerifiedBadge from '../components/VerifiedBadge'
 
@@ -77,6 +78,8 @@ function ConversationItem({ conversation }: { conversation: AdminConversation })
 export default function AdminFoundation() {
   const id = Number(useParams().id)
   const [tab, setTab] = useState<Tab>('animales')
+  const [deleting, setDeleting] = useState(false)
+  const navigate = useNavigate()
   const { data: foundation, loading, error, retry } = useAdminData(signal => fetchAdminFoundation(id, signal), [id], 'No pudimos cargar la fundación.')
   const tabs: { id: Tab; label: string; count: number | undefined }[] = [
     { id: 'animales', label: 'Animales', count: foundation?.animals_count },
@@ -94,7 +97,26 @@ export default function AdminFoundation() {
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-700">Administración</p>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{foundation.name}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-base-500"><span>{foundation.commune ?? 'Sin comuna'}</span><VerifiedBadge verified={foundation.is_verified} /><span>{foundation.applications_count} {foundation.applications_count === 1 ? 'postulación' : 'postulaciones'}</span></div>
+            <button type="button" onClick={() => setDeleting(true)}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-danger-200 px-4 py-2.5 text-sm font-medium text-danger-700 hover:bg-danger-50">
+              <Trash2 size={16} aria-hidden="true" />Eliminar fundación
+            </button>
           </div>
+          {deleting && (
+            <ConfirmDeletionDialog title={`¿Eliminar ${foundation.name}?`} confirmLabel="Eliminar fundación" onClose={() => setDeleting(false)}
+              onConfirm={async reason => {
+                await deleteAdminFoundation(foundation.id, reason)
+                navigate('/admin', { state: { notice: `Eliminamos ${foundation.name} y todo lo suyo.` } })
+              }}>
+              <p>Se borra para siempre la fundación y todo lo suyo:</p>
+              <ul className="list-disc space-y-1 pl-5">
+                <li>Sus cuentas: ya no podrán iniciar sesión.</li>
+                <li>Sus animales ({foundation.animals_count}), con sus fotos, postulaciones y favoritos.</li>
+                <li>Sus conversaciones ({foundation.conversations_count}), preguntas del cuestionario y socios.</li>
+              </ul>
+              <p>Los reportes que había tomado vuelven a quedar disponibles para otras fundaciones.</p>
+            </ConfirmDeletionDialog>
+          )}
           <div role="tablist" aria-label="Secciones de la fundación" className="mb-6 flex gap-2 border-b border-base-200">
             {tabs.map(item => (
               <button key={item.id} role="tab" type="button" id={`tab-${item.id}`} aria-selected={tab === item.id} aria-controls={`panel-${item.id}`}
