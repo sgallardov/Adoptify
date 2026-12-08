@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, HandHeart, PawPrint, Undo2, X } from 'lucide-react'
+import { CheckCircle2, HandHeart, MapPin, PawPrint, Undo2, X } from 'lucide-react'
 import { canResolve, reportAction } from '../services/reportActions'
 import { reportStatusLabels } from '../services/reports'
 import type { Report } from '../services/reports'
 import { labelList, reportConditionLabels, reportBehaviorLabels, reportSizeLabels } from '../services/reportLabels'
 import { mediaUrl } from '../services/uploads'
+import { directionsUrl } from '../services/externalLinks'
 
 // Detalle de un reporte (HU-AI): se abre al hacer clic en su marcador o popup en el mapa, sin bajar en la
 // página. Usa <dialog> nativo: atrapa el foco, cierra con Esc y oscurece el fondo (ver QuestionnaireDialog).
@@ -61,6 +62,11 @@ export default function ReportDetailModal({ report, myFoundationId, readOnly = f
           {behaviors.length > 0 && <div><dt className="font-semibold text-base-600">Comportamiento</dt><dd>{behaviors.join(', ')}</dd></div>}
           <div><dt className="font-semibold text-base-600">Comentarios</dt><dd>{report.description}</dd></div>
         </dl>
+
+        <a href={directionsUrl({ lat: report.latitude, lng: report.longitude })} target="_blank" rel="noopener noreferrer"
+          className="mt-4 inline-flex items-center gap-2 font-semibold text-brand-700 hover:underline">
+          <MapPin size={16} />Cómo llegar
+        </a>
 
         {report.foundation_name && <p className="mt-4 text-sm font-medium text-success-800">Caso tomado por {report.foundation_name}</p>}
         {!report.foundation_name && report.seen_at && <p className="mt-4 text-sm text-base-600">Una fundación ya vio este reporte.</p>}
