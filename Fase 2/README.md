@@ -489,7 +489,7 @@ Una sola conversación por par fundación-usuario (`conversations`, único por `
 
 ### Administración (HU-AD)
 
-Solo lectura y solo rol `admin`: un adoptante o una fundación recibe `403` ("Solo administración puede ver esta sección.") en todos los `/admin`, aunque envíe parámetros inválidos. El RUT de las fundaciones nunca sale: solo `is_verified`.
+Solo rol `admin` (consulta, más eliminar cuentas y fundaciones): un adoptante o una fundación recibe `403` ("Solo administración puede ver esta sección.") en todos los `/admin`, aunque envíe parámetros inválidos. El RUT de las fundaciones nunca sale: solo `is_verified`.
 
 | Endpoint | Descripción |
 | --- | --- |
@@ -498,6 +498,11 @@ Solo lectura y solo rol `admin`: un adoptante o una fundación recibe `403` ("So
 | `GET /api/v1/admin/foundations/{id}/animals` | Sus animales con la ubicación interna (`keeping_place_type`, `keeping_place_address`, coordenadas). |
 | `GET /api/v1/admin/foundations/{id}/conversations` | Sus conversaciones, **sin el texto de los mensajes** (adoptante, cantidad, último mensaje, si está cerrada). |
 | `GET /api/v1/admin/conversations/{id}/messages` | Los últimos 500 mensajes de la conversación. **Cada lectura queda registrada** en `admin_audit_logs` (`admin_id`, `conversation_id`, `action`, `created_at`); si el registro falla, no se entrega nada. Migración `0027`, con RLS. |
+| `GET /api/v1/admin/users` | Cuentas de la plataforma, paginadas (`page`, `page_size` hasta 100), con `search` por nombre o correo y `role` (`adopter`, `foundation`, `admin`). Cada una con `full_name`, `email`, `role`, `foundation_name` si es de una fundación, `created_at` e `is_self` (la del admin que consulta). Nunca el RUT. |
+| `DELETE /api/v1/admin/users/{id}` | Elimina una cuenta con `{"reason": "..."}` (5 a 500 caracteres; `422` si falta). Misma lógica que cuando la persona elimina su cuenta en la app (`services/account_deletion.py`, ver "Eliminar la cuenta"). Una cuenta de fundación se borra sola: la fundación sigue. `400` si es la propia cuenta del admin, `404` si no existe. `204`. |
+| `DELETE /api/v1/admin/foundations/{id}` | Elimina la fundación **completa** con `{"reason": "..."}` (`services/foundation_deletion.py`): sus cuentas (con la lógica de arriba), la fila de `foundations` y, en cascada, sus animales (con postulaciones, favoritos y cuestionarios), chats, postulaciones de adopción, preguntas del cuestionario y socios; también la postulación con que se registró (`foundation_applications.created_foundation_id`) y las fotos del bucket de sus animales y su perfil. Los reportes que había tomado vuelven a `reported` sin fundación (uno resuelto sigue resuelto) y se olvida que los había visto. `404` si no existe. `204`. |
+
+Cada eliminación queda en `admin_audit_logs` con `action` (`delete_user` o `delete_foundation`), `target_type`, `target_id` y `reason` (migración `0029`). No se guarda el correo ni el nombre de lo eliminado.
 
 El admin también ve `/reportes` (reportes y veterinarias) en el portal, sin tomar ni resolver casos.
 
