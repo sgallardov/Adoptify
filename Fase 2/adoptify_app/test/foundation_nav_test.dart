@@ -113,7 +113,6 @@ void main() {
     expect(screenTitle('Mensajes'), findsOneWidget);
     expect(find.text('Matías Adoptante'), findsOneWidget);
 
-    // Mi fundación ya no es un placeholder: edita la foto y la descripción de la fundación
     await tester.tap(find.text('Mi fundación').last);
     await tester.pumpAndSettle();
     expect(screenTitle('Mi fundación'), findsOneWidget);
