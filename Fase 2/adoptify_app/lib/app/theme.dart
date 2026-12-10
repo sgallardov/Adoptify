@@ -170,7 +170,7 @@ class AdoptifyRadius {
   static const xl = 24.0; // contenedores grandes
 }
 
-// Una sola sombra sutil para todo lo que flota sobre el fondo (tarjetas, fichas, barra)
+// Una sombra sutil para lo que está sobre el fondo (tarjetas, fichas, barra)
 class AdoptifyShadows {
   static const soft = [
     BoxShadow(color: Color(0x0F1C1917), blurRadius: 12, offset: Offset(0, 4)),
