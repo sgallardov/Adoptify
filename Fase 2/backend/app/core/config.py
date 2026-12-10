@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = 5
     # URL pública del backend para armar el enlace de cada foto; si está vacía se usa la del request
     PUBLIC_BASE_URL: Optional[str] = None
-    # Fotos compartidas en Supabase Storage (bucket público). Sin estas dos, se guardan en UPLOAD_DIR.
+    # Fotos compartidas en Supabase Storage (bucket privado). Sin estas dos, se guardan en UPLOAD_DIR.
     # La llave secreta solo va en el .env del backend: nunca en la app ni en el portal.
     SUPABASE_URL: Optional[str] = None
     SUPABASE_SERVICE_KEY: Optional[str] = None
