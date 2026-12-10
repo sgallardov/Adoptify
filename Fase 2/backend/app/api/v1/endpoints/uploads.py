@@ -63,7 +63,7 @@ async def upload_image(
     # Nombre aleatorio: nunca se usa el nombre que envía el cliente
     filename = f"{uuid.uuid4().hex}.{extension}"
 
-    # BD compartida: la foto va al bucket público de Supabase para que todo el equipo la vea
+    # BD compartida: la foto va al bucket privado de Supabase
     if settings.storage_enabled:
         try:
             return UploadResponse(url=await storage.upload_photo(filename, content, extension))
