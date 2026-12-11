@@ -34,10 +34,10 @@ def point(latitude: float, longitude: float) -> WKTElement:
     return WKTElement(f"POINT({longitude} {latitude})", srid=4326)
 
 
-# Sedes de prueba respecto del hogar de VALID (Ñuñoa): Providencia ~3,5 km, Las Condes ~8 km, Puente Alto ~17 km
+# Sedes de prueba respecto del hogar de VALID (Ñuñoa): Providencia ~3,5 km, Las Condes ~6 km, Pirque ~24 km
 PROVIDENCIA = point(-33.4263, -70.6110)
 LAS_CONDES = point(-33.4083, -70.5675)
-PUENTE_ALTO = point(-33.6117, -70.5758)
+PIRQUE = point(-33.6700, -70.5700)
 
 
 @pytest.fixture
@@ -184,7 +184,7 @@ async def foundations_world(async_client: AsyncClient, db_session: AsyncSession)
     """Dos fundaciones con su cuenta, un adoptante con su postulación y un admin; se borran al terminar."""
     tag = uuid.uuid4().hex[:8]
     # 1 y 2 están cerca del hogar; 3 está a ~17 km; 4 no tiene ubicación registrada
-    locations = {"1": PROVIDENCIA, "2": LAS_CONDES, "3": PUENTE_ALTO, "4": None}
+    locations = {"1": PROVIDENCIA, "2": LAS_CONDES, "3": PIRQUE, "4": None}
     foundations = [
         Foundation(name=f"Test Hogar {n} {tag}", rut=f"{random.randint(60_000_000, 99_999_999)}-{n}",
                    email=f"test_hogar_f{n}_{tag}@adoptify.cl", location=location)
@@ -319,7 +319,7 @@ async def test_decidir_una_postulacion_retirada(async_client: AsyncClient, found
     assert response.status_code == 404
 
 
-# --- HU-AA: solo las fundaciones a 10 km o menos ven y deciden la postulación ---
+# --- HU-AA: solo las fundaciones a 20 km o menos ven y deciden la postulación ---
 
 async def test_la_postulacion_guarda_la_ubicacion_del_hogar(async_client: AsyncClient, accounts):
     headers = accounts["headers"]["adopter"]
@@ -349,7 +349,7 @@ async def test_una_fundacion_cercana_ve_la_postulacion(async_client: AsyncClient
         assert app_id in [item["id"] for item in items]
 
 
-async def test_una_fundacion_a_mas_de_10_km_no_la_ve(async_client: AsyncClient, foundations_world):
+async def test_una_fundacion_a_mas_de_20_km_no_la_ve(async_client: AsyncClient, foundations_world):
     app_id = foundations_world["application"]["id"]
 
     response = await async_client.get(URL, headers=foundations_world["headers"]["far"])
@@ -364,7 +364,7 @@ async def test_una_fundacion_lejana_no_puede_decidir(async_client: AsyncClient, 
     response = await async_client.patch(url, json={"status": "approved"}, headers=foundations_world["headers"]["far"])
 
     assert response.status_code == 403
-    assert "10 km" in response.json()["detail"]
+    assert "20 km" in response.json()["detail"]
     mine = await async_client.get(f"{URL}/me", headers=foundations_world["headers"]["adopter"])
     assert mine.json()["status"] == "pending"
 
@@ -395,11 +395,11 @@ async def test_una_postulacion_sin_ubicacion_no_la_ve_ninguna_fundacion(
     assert mine["latitude"] is None and mine["longitude"] is None
 
 
-async def test_el_limite_es_de_10_km(async_client: AsyncClient, foundations_world):
-    """Mover el hogar cerca de la fundación lejana (Puente Alto) hace que ella la vea y las demás no."""
+async def test_el_limite_es_de_20_km(async_client: AsyncClient, foundations_world):
+    """Mover el hogar cerca de la fundación lejana (Pirque) hace que ella la vea y las demás no."""
     headers = foundations_world["headers"]
     await async_client.put(
-        f"{URL}/me", json={**VALID, "latitude": -33.6000, "longitude": -70.5800}, headers=headers["adopter"]
+        f"{URL}/me", json={**VALID, "latitude": -33.6600, "longitude": -70.5600}, headers=headers["adopter"]
     )
     app_id = foundations_world["application"]["id"]
 

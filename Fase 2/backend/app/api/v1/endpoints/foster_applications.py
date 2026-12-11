@@ -23,7 +23,7 @@ from app.schemas.foster_application import (
 router = APIRouter()
 
 # HU-AA: una fundación solo ve (y decide) las postulaciones de hogares a este radio o menos de su sede
-FOSTER_RADIUS_KM = 10
+FOSTER_RADIUS_KM = 20
 
 
 def _location(latitude: float, longitude: float) -> WKTElement:

@@ -40,7 +40,7 @@ class _FosterScreenState extends State<FosterScreen> {
   final Set<String> _sizes = {};
   String? _space;
   int _maxAnimals = 1;
-  // Ubicación del hogar (HU-AA): decide qué fundaciones (a 10 km o menos) ven la postulación
+  // Ubicación del hogar (HU-AA): decide qué fundaciones (a 20 km o menos) ven la postulación
   LatLng? _home;
   bool _locating = false;
   String? _locationError;

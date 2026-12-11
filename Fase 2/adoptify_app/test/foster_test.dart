@@ -133,12 +133,12 @@ void main() {
     expect(find.textContaining('Hasta 2 a la vez · máx. 30 días'), findsOneWidget);
   });
 
-  testWidgets('sin la ubicación del hogar no se puede enviar y avisa el radio de 10 km', (tester) async {
+  testWidgets('sin la ubicación del hogar no se puede enviar y avisa el radio de 20 km', (tester) async {
     LocationService.instance = FakeLocation(error: 'No diste permiso para usar tu ubicación.');
     final api = FakeApi();
     await openForm(tester, api);
 
-    expect(find.textContaining('a 10 km o menos'), findsWidgets);
+    expect(find.textContaining('a 20 km o menos'), findsWidgets);
     await tapVisible(tester, find.byKey(const ValueKey('foster-location')));
     expect(find.text('No diste permiso para usar tu ubicación.'), findsOneWidget);
     await tapVisible(tester, find.text('Enviar postulación'));

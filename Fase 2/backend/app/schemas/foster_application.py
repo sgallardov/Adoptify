@@ -27,7 +27,7 @@ class FosterApplicationIn(BaseModel):
     availability: str = Field(..., max_length=120, description="Texto corto: 'desde ya', 'fines de semana'…")
     phone: str = Field(..., max_length=30)
     address: str = Field(..., max_length=255, description="Privada: solo la ven las fundaciones")
-    # Ubicación del hogar (HU-AA): solo las fundaciones a 10 km o menos ven la postulación
+    # Ubicación del hogar (HU-AA): solo las fundaciones a 20 km o menos ven la postulación
     latitude: float = Field(..., ge=-90, le=90, description="Latitud del hogar")
     longitude: float = Field(..., ge=-180, le=180, description="Longitud del hogar")
 
