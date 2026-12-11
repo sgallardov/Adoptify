@@ -3,7 +3,7 @@ import '../../core/api_client.dart';
 // Opciones de la postulación: [valor que guarda la API, texto que ve el usuario].
 // Mismos valores que schemas/foster_application.py del backend.
 // Radio en el que las fundaciones ven la postulación (HU-AA); el backend aplica el mismo (FOSTER_RADIUS_KM)
-const fosterRadiusKm = 10;
+const fosterRadiusKm = 20;
 
 typedef FosterOption = (String, String);
 

@@ -93,7 +93,7 @@ export default function FosterApplications() {
       <Feedback
         kind="empty"
         title={filter === 'pending' ? 'No hay postulaciones pendientes' : 'No hay postulaciones aquí'}
-        description="Cuando alguien a 10 km o menos de tu sede postule desde la app, aparecerá en este listado."
+        description="Cuando alguien a 20 km o menos de tu sede postule desde la app, aparecerá en este listado."
       />
     )}
 

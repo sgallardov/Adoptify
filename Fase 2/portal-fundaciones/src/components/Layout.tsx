@@ -78,7 +78,6 @@ export default function Layout() {
           <p className="text-sm text-base-500"><span className="hidden sm:inline">Portal de fundaciones <ChevronRight className="mx-2 inline" size={13} /></span><span className="font-medium text-base-800">{title}</span></p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <span className="hidden shrink-0 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-800 sm:inline">{isAdmin || isAnimalsPage || isMessagesPage || location.pathname === '/' ? 'Datos del backend' : 'Vista de ejemplo'}</span>
           <ThemeToggle />
         </div>
       </header>
